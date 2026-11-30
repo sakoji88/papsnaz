@@ -1,0 +1,732 @@
+{
+const P=window.PZ,E=P.E,A=window.PZ_ASSETS||{icons:[]};
+const S={db:null,user:null,me:null,owner:false,canWrite:true,demo:false,players:{},cards:[],feed:[],inbox:[],config:{},names:{},ready:false,gamesReady:false,sel:null,rule:"cycle",eff:"gift4"};
+let G=[],TAGS=[],DEVS=[],TIDX={},DEVSET=[];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9-]/g,"");
+const clone=o=>JSON.parse(JSON.stringify(o));
+const now=()=>Date.now();
+const norm=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9 ]/g," ").replace(/\s+/g," ").trim();
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3400)}
+function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)}
+function coverStyle(n){const h=hash(n);const a=h%360;return `background:linear-gradient(150deg,hsl(${a} 45% 40%),hsl(${(a+50)%360} 55% 22%))`}
+function initials(n){return String(n).replace(/[^\p{L}\p{N} ]/gu,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
+const hltbUrl=n=>"https://howlongtobeat.com/?q="+encodeURIComponent(n);
+const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m===1?a:m>1&&m<5?b:c};
+const mand=n=>n+" "+plural(n,"куриная лапка","куриные лапки","куриных лапок");
+const fmtH=h=>{const H=Math.floor(h),M=Math.round((h-H)*60);return H+"ч"+(M?" "+M+"м":"")};
+
+/* ---------- иконки ---------- */
+const CATC={pos:"var(--pos)",neu:"var(--neu)",neg:"var(--neg)",vile:"var(--vile)",judge:"var(--judge)",glob:"var(--glob)"};
+const GLYPH={
+ pos:'<rect x="8" y="22" width="48" height="34" rx="3" fill="#c0283a"/><rect x="5" y="15" width="54" height="11" rx="3" fill="#e0384a"/><rect x="28" y="15" width="8" height="41" fill="#f3d58f"/><path d="M32 15c-8-12-20-8-14 0zM32 15c8-12 20-8 14 0z" fill="#f3d58f"/>',
+ neu:'<g stroke="#3b6fb0" stroke-width="4" stroke-linecap="round"><path d="M32 6v52M9.5 19l45 26M9.5 45l45-26"/><path d="M26 10l6 6 6-6M26 54l6-6 6 6M10 28l8-1-3-7M54 36l-8 1 3 7M10 36l8 1-3 7M54 28l-8-1 3-7"/></g>',
+ neg:'<path d="M12 42l9-17 18-5 14 12-3 18-20 6z" fill="#2c2c30"/><path d="M21 25l18-5 14 12" stroke="#5a5a62" stroke-width="2" fill="none"/><path d="M26 38l4 4M36 34l3 5" stroke="#ff6a3d" stroke-width="2" stroke-linecap="round"/>',
+ vile:'<path d="M16 54c0-14 4-26 10-34l4 8 4-12 4 12 5-8c6 8 7 20 7 34z" fill="#6b8f2a"/><path d="M24 40q8 6 16 0" stroke="#22300a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="26" cy="33" r="3" fill="#f3d58f"/><circle cx="38" cy="33" r="3" fill="#f3d58f"/>',
+ judge:'<path d="M16 46c4-4 4-10 4-16a12 12 0 0 1 24 0c0 6 0 12 4 16z" fill="#d6aa55"/><circle cx="32" cy="51" r="5" fill="#8a6420"/><path d="M24 14c2-6 14-6 16 0" stroke="#c0283a" stroke-width="5" fill="none"/>',
+ glob:'<path d="M32 6l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z" fill="#7a3fb0"/><circle cx="32" cy="30" r="5" fill="#f3d58f"/>'
+};
+function med(k){const e=E[k];if(!e)return"";const img=(A.icons||[]).includes(k)?`<img src="icons/${k}.png" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg>`;return `<span class="med" style="--c:${CATC[e.c]}">${img}</span>`}
+const CR={n:{n:"Обычные хлопушки",c:"#c0283a"},g:{n:"Подарочные хлопушки",c:"#d6aa55"},v:{n:"Гринчевы хлопушки",c:"#6b8f2a"}};
+function crIcon(t){const c=CR[t].c;return `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 12l12 5v6L2 28z" fill="${c}"/><rect x="14" y="10" width="36" height="20" rx="4" fill="${c}"/><path d="M26 10v20M38 10v20" stroke="#fff6" stroke-width="3"/><path d="M62 12l-12 5v6l12 5z" fill="${c}"/></svg>`}
+
+/* ---------- игры ---------- */
+async function loadGames(){
+ try{const r=await fetch("games.json");const j=await r.json();TAGS=j.g;DEVS=j.d;TAGS.forEach((t,i)=>TIDX[t]=i);G=j.x.map(a=>({n:a[0],y:a[1],h:a[2],f:a[3],t:a[4],d:a[5]}));
+  const cnt={};G.forEach(g=>{if(g.d>=0)cnt[g.d]=(cnt[g.d]||0)+1});DEVSET=Object.keys(cnt).filter(k=>cnt[k]>=2).map(k=>DEVS[k]).sort((a,b)=>a.localeCompare(b));
+  S.gamesReady=true;schedule()}catch(e){console.log(e);toast("Не удалось загрузить базу игр")}
+}
+const tagNames=g=>(g.t||[]).map(i=>TAGS[i]).filter(Boolean);
+const tagRu=t=>P.TAG_RU[t]||t;
+const devName=g=>g.d>=0?DEVS[g.d]:(g.dev||"");
+function gameObj(g){return{n:g.n,y:g.y,h:g.h,f:g.f,tags:tagNames(g),dev:devName(g)}}
+function catOf(tags){for(let i=0;i<P.CATS.length;i++){const C=P.CATS[i];if(C.only){if(tags.some(t=>C.t.includes(t))&&!P.CATS.some((o,j)=>j!==i&&tags.some(t=>o.t.includes(t))))return i}else if(tags.some(t=>C.t.includes(t)))return i}return -1}
+
+/* ---------- хранилище ---------- */
+function makeMock(){
+ let data={};try{data=JSON.parse(localStorage.getItem("papsnaz2_demo")||"{}")}catch(e){}
+ const subs=[];const save=()=>{try{localStorage.setItem("papsnaz2_demo",JSON.stringify(data))}catch(e){}};
+ const snap=col=>{const o=data[col]||{};const docs=Object.keys(o).map(id=>({id,exists:true,data:()=>o[id]}));return{docs,size:docs.length,empty:!docs.length}};
+ const emit=col=>subs.filter(s=>s.col===col).forEach(s=>s.cb(snap(col)));
+ const merge=(a,b)=>{const r={...a};for(const k in b){r[k]=(b[k]&&typeof b[k]==="object"&&!Array.isArray(b[k])&&a&&a[k]&&typeof a[k]==="object"&&!Array.isArray(a[k]))?merge(a[k],b[k]):b[k]}return r};
+ const docRef=(col,id)=>({id,get:async()=>({id,exists:!!(data[col]||{})[id],data:()=>(data[col]||{})[id]}),
+  set:async d=>{(data[col]=data[col]||{})[id]=clone(d);save();setTimeout(()=>emit(col))},
+  update:async d=>{const o=(data[col]||{})[id];if(!o)throw{code:"invalid_argument"};data[col][id]=merge(o,clone(d));save();setTimeout(()=>emit(col))},
+  delete:async()=>{if(data[col])delete data[col][id];save();setTimeout(()=>emit(col))},acquire:async()=>({acquired:true})});
+ return{collection:col=>({doc:(id=uid())=>docRef(col,id),add:async d=>{const r=docRef(col,uid());await r.set(d);return r},onSnapshot:cb=>{const s={col,cb};subs.push(s);setTimeout(()=>cb(snap(col)));return()=>subs.splice(subs.indexOf(s),1)}})};
+}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+function banner(t,cls){const d=document.createElement("div");d.className="banner "+(cls||"");d.textContent=t;$("#banners").append(d)}
+
+/* ---------- свой сервер (Cloudflare) ---------- */
+const TOKEN_KEY="papsnaz_token";
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+async function api(method,path,body){
+ const r=await fetch("/api/"+path,{method,headers:{"content-type":"application/json",authorization:"Bearer "+(lsGet(TOKEN_KEY)||"")},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Ошибка сервера"),{status:r.status});return j;
+}
+function makeHttpDb(){
+ const cache={},pending={},subs=[];let since=0,timer=0;
+ const snap=col=>{const o=cache[col]||{};const docs=Object.keys(o).filter(id=>!o[id].del).map(id=>({id,exists:true,data:()=>o[id].data}));return{docs,size:docs.length,empty:!docs.length}};
+ const emit=cols=>cols.forEach(col=>subs.filter(s=>s.col===col).forEach(s=>s.cb(snap(col))));
+ async function poll(){
+  clearTimeout(timer);
+  try{const r=await api("GET","sync?since="+Math.max(0,since-15000));const ch=new Set();
+   for(const d of r.docs){const key=d.col+"/"+d.id;if(pending[key])continue;const c=cache[d.col]=cache[d.col]||{};const cur=c[d.id];if(cur&&cur.ts>=d.ts)continue;
+    c[d.id]=d.del?{del:true,ts:d.ts}:{data:JSON.parse(d.data),ts:d.ts};ch.add(d.col)}
+   const first=!since;since=r.now;emit(first?[...new Set(subs.map(x=>x.col))]:[...ch]);online(true)}catch(e){online(false);if(e.status===401){lsSet(TOKEN_KEY,null);location.reload()}}
+  timer=setTimeout(poll,document.hidden?15000:3000);
+ }
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+ const merge=(a,b)=>{const r={...a};for(const k in b){r[k]=(b[k]&&typeof b[k]==="object"&&!Array.isArray(b[k])&&a&&a[k]&&typeof a[k]==="object"&&!Array.isArray(a[k]))?merge(a[k],b[k]):b[k]}return r};
+ async function write(op,col,id,data){
+  const key=col+"/"+id;const c=cache[col]=cache[col]||{};const cur=c[id];
+  if(op==="update"&&(!cur||cur.del))throw{code:"invalid_argument"};
+  const local=op==="delete"?{del:true,ts:cur?cur.ts:0}:{data:op==="update"?merge(cur.data,clone(data)):clone(data),ts:cur?cur.ts:0};
+  c[id]=local;pending[key]=(pending[key]||0)+1;emit([col]);
+  try{const r=await api("POST","write",{ops:[{op,col,id,data}]});local.ts=r.ts[0]}
+  catch(e){toast(e.message||"Не сохранилось");throw e}
+  finally{pending[key]--;if(!pending[key])delete pending[key];setTimeout(poll,300)}
+ }
+ const docRef=(col,id)=>({id,get:async()=>{await poll();const d=(cache[col]||{})[id];return{id,exists:!!(d&&!d.del),data:()=>d&&d.data}},
+  set:d=>write("set",col,id,d),update:d=>write("update",col,id,d),delete:()=>write("delete",col,id),
+  acquire:async o=>api("POST","acquire",{col,id,ttl:o&&o.ttlMs})});
+ poll();
+ return{collection:col=>({doc:(id=uid())=>docRef(col,id),add:async d=>{const r=docRef(col,uid());await r.set(d);return r},onSnapshot:cb=>{const s={col,cb};subs.push(s);if(cache[col])setTimeout(()=>cb(snap(col)));return()=>subs.splice(subs.indexOf(s),1)}}),poll};
+}
+let wasOnline=true;function online(v){if(v===wasOnline)return;wasOnline=v;const b=$("#netBanner");if(b)b.hidden=v}
+function loginForm(){return new Promise(res=>{
+ openDlg(`<h2>Вход в папсназ</h2><p>Придумай ник и пароль. Если ник уже есть — это вход, если нет — регистрация.</p><div class="grid3" style="grid-template-columns:1fr 1fr"><label class="fld">Ник<input type="text" id="lN" maxlength="24" autocomplete="username"></label><label class="fld">Пароль<input type="password" id="lP" autocomplete="current-password" style="font:16px 'Roboto Condensed';padding:9px 11px;border-radius:8px;border:1px solid #b8925a;background:#fffaf0;min-height:44px;width:100%"></label></div><p class="muted" id="lE" style="min-height:1.4em"></p><div class="acts"><button class="btn" id="lOk">Войти</button></div>`);
+ dlgBody.querySelector(".x").remove();dlg.dataset.lock="1";
+ const go=async()=>{try{const r=await api("POST","login",{name:$("#lN").value,pass:$("#lP").value});lsSet(TOKEN_KEY,r.token);dlg.removeEventListener("cancel",block);delete dlg.dataset.lock;closeDlg();res(r)}catch(e){$("#lE").textContent=e.message}};
+ const block=e=>{e.preventDefault()};dlg.addEventListener("cancel",block);
+ $("#lOk").onclick=go;$("#lP").onkeydown=e=>{if(e.key==="Enter")go()};$("#lN").focus();
+})}
+async function bootHttp(){
+ let meInfo=null;
+ if(lsGet(TOKEN_KEY)){try{meInfo=await api("GET","me")}catch(e){lsSet(TOKEN_KEY,null)}}
+ if(!meInfo)meInfo=await loginForm();
+ const db=makeHttpDb();
+ S.db=db;S.me=meInfo.uid;S.sel=meInfo.uid;S.owner=!!meInfo.admin;S.http=true;S.names[meInfo.uid]=meInfo.name;
+ const nb=document.createElement("div");nb.className="banner red";nb.id="netBanner";nb.hidden=true;nb.textContent="Нет связи с сервером — пробуем снова…";$("#banners").append(nb);
+ const hud=$(".hud");const out=document.createElement("button");out.className="pill";out.textContent="Выйти";out.onclick=()=>{lsSet(TOKEN_KEY,null);location.reload()};hud.append(out);
+ const sub=(col,fn)=>db.collection(col).onSnapshot(s=>{fn(s.docs.map(d=>({id:d.id,...d.data()})));S.ready=true;schedule()});
+ sub("users",a=>a.forEach(u=>S.names[u.id]=u.name));
+ sub("players",a=>{S.players={};a.forEach(p=>S.players[p.id]=p)});
+ sub("cards",a=>S.cards=a);
+ sub("feed",a=>S.feed=a.sort((x,y)=>(y.ts||0)-(x.ts||0)));
+ sub("inbox",a=>S.inbox=a);
+ sub("config",a=>{S.config=a.find(x=>x.id==="main")||{}});
+}
+async function boot(){
+ const hasApi=await fetch("/api/ping").then(r=>r.ok).catch(()=>false);
+ if(hasApi)return bootHttp();
+ let db=null,user=null;
+ if(window.claude&&typeof window.claude.use==="function")[db,user]=await Promise.all([withTimeout(claude.use("db"),10000),withTimeout(claude.use("user"),10000)]);
+ let meId=null;if(user){try{meId=await user.id()}catch(e){}}
+ if(!db||!meId){S.demo=true;db=makeMock();meId="demo-me";S.owner=true;S.names["demo-me"]="Ты (демо)";banner("Демо-режим: сервер не найден, данные хранятся только в этом браузере")}
+ else{S.owner=!!(await user.isOwner().catch(()=>false));const c=await user.can("data.write").catch(()=>null);if(c===false){S.canWrite=false;banner("У тебя права только на просмотр — попроси организатора выдать роль «Редактор»","red")}}
+ S.db=db;S.user=user;S.me=meId;S.sel=meId;
+ const t=setTimeout(()=>{if(!S.ready)banner("Не получается достучаться до мешка — данные могут быть устаревшими","red")},10000);
+ const sub=(col,fn)=>db.collection(col).onSnapshot(s=>{fn(s.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()})));S.ready=true;clearTimeout(t);schedule()},()=>{clearTimeout(t);banner("Связь с мешком потеряна. Обнови страницу позже","red")});
+ sub("players",a=>{S.players={};a.forEach(p=>S.players[p.id]=p)});
+ sub("cards",a=>S.cards=a);
+ sub("feed",a=>S.feed=a.sort((x,y)=>(y.ts||0)-(x.ts||0)));
+ sub("inbox",a=>S.inbox=a);
+ sub("config",a=>{S.config=a.find(x=>x.id==="main")||{}});
+}
+let wq=Promise.resolve();
+function err(e){console.log(e);toast(e&&e.code==="quota_exceeded"?"База переполнена — напиши организатору":"Не получилось сохранить, попробуй ещё раз")}
+function savePlayer(p){S.players[S.me]=p;const c=clone(p);delete c.id;wq=wq.then(()=>S.db.collection("players").doc(S.me).set(c)).catch(err);return wq}
+const addFeed=o=>S.db.collection("feed").add({ts:now(),...o}).catch(err);
+const send=o=>S.db.collection("inbox").add({ts:now(),done:false,...o}).catch(err);
+const saveConfig=o=>S.db.collection("config").doc("main").set({...cfgPlain(),...o}).catch(err);
+function cfgPlain(){const c={...S.config};delete c.id;return c}
+
+/* ---------- игроки и эффекты ---------- */
+const me=()=>S.players[S.me];
+const nm=id=>S.names[id]||(id===S.me?"Ты":"Боец");
+const pts=id=>S.feed.reduce((s,f)=>s+(f.uid===id&&typeof f.pts==="number"?f.pts:0),0);
+const ranked=()=>Object.keys(S.players).sort((a,b)=>pts(b)-pts(a));
+const ended=()=>S.config.end&&now()>new Date(S.config.end+"T23:59:59").getTime();
+function alive(e){const d=E[e.k];return !(d&&d.hours&&e.ts+d.hours*36e5<now())}
+const effs=p=>(p.eff||[]).filter(alive);
+const has=(p,k)=>effs(p).some(e=>e.k===k);
+const getE=(p,k)=>effs(p).find(e=>e.k===k);
+function take(p,k){const i=(p.eff||[]).findIndex(e=>e.k===k&&alive(e));if(i<0)return null;return p.eff.splice(i,1)[0]}
+function takeAll(p,k){const out=(p.eff||[]).filter(e=>e.k===k);p.eff=(p.eff||[]).filter(e=>e.k!==k);return out}
+const posE=p=>effs(p).filter(e=>E[e.k]&&E[e.k].c==="pos");
+const negE=p=>effs(p).filter(e=>E[e.k]&&(E[e.k].c==="neg"||E[e.k].c==="vile"));
+function globals(){return (S.config.globals||[]).filter(g=>g.until>now())}
+function vileLimit(p){return 4+(has(p,"target")?1:0)}
+function vileCount(p){return (p.vile||[]).filter(t=>t>now()-864e5).length}
+function newPlayer(){return{joined:now(),phase:"idle",owed:2,card:null,game:null,eff:[],cr:{n:0,g:0,v:0},mini:[],streak:0,done:0,drops:0,played:[],vile:[],turnNeg:[],catsUsed:[],turnOrd:0}}
+
+/* ---------- очки ---------- */
+function ladder(T){let s=0;for(let h=0;h<T;h++){const part=Math.min(1,T-h);s+=part*(h<5?3:h<10?4:h<15?5:6)}return s}
+const ageP=y=>y<2000?10:y<=2005?7:y<=2011?5:y<=2017?3:y<=2021?1:0;
+const fameP=f=>f<30?8:f<200?5:f<1000?2:0;
+function score(p,game,actual,final){
+ if(game.movie)return{total:20,lines:[["Просмотр «"+game.n+"»",20]],notes:[]};
+ const hl=game.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);
+ const prm={time:Math.round(ladder(T)),age:ageP(game.y),fame:fameP(game.f)};
+ const L=[],notes=[];const PN={age:"возраст",fame:"известность"};
+ const bon=[];if(game.garland)bon.push("garland");if(has(p,"glint"))bon.push("glint");if(has(p,"holiday"))bon.push("holiday");if(p.card&&p.card.golden)bon.push("golden");
+ let off=null;if(has(p,"wind")&&bon.length){if(final){off=rnd(bon);notes.push("Северный ветер погасил: "+({garland:"гирлянду",glint:"глинтвейн",holiday:"личный праздник",golden:"золотую открытку"})[off])}else notes.push("Северный ветер погасит один бонус")}
+ const on=k=>bon.includes(k)&&off!==k;
+ if(on("glint")){const g=getE(p,"glint");const m=g.up?2.5:2;if(final){const k=rnd(["age","fame"]);prm[k]=Math.round(prm[k]*m);notes.push("Глинтвейн: "+PN[k]+" ×"+m)}else notes.push("Глинтвейн удвоит случайный параметр")}
+ if(has(p,"olivie")){if(final){const k=rnd(["age","fame"]);prm[k]=0;notes.push("Переел оливье: "+PN[k]+" не считается")}else notes.push("Оливье обнулит случайный параметр")}
+ if(has(p,"half")){prm.age=Math.floor(prm.age/2);prm.fame=Math.floor(prm.fame/2);notes.push("Полбатона: возраст и известность пополам")}
+ L.push(["Время ("+(Math.round(T*10)/10)+" ч)",prm.time],["Возраст ("+game.y+")",prm.age],["Известность",prm.fame]);
+ let sum=prm.time+prm.age+prm.fame;
+ const tx=takeAllCount(p,"ntax");if(tx){L.push(["Новогодний налог",-6*tx]);sum-=6*tx}
+ let pct=0;const PL=[];
+ if(on("golden")){pct+=25;PL.push("золотая +25%")}
+ if(on("garland")){const v=game.garland;pct+=v;PL.push("гирлянда +"+v+"%")}
+ const gl=globals().map(g=>({k:g.k,cat:g.cat}));
+ if(on("holiday")){const h=getE(p,"holiday");gl.push({k:h.data&&h.data.g,cat:h.data&&h.data.cat,personal:1})}
+ let shorty=0;
+ gl.forEach(g=>{const mark=g.personal?" (личный)":"";
+  if(g.k==="oldies"&&game.y<2012){pct+=15;PL.push("стариковский беспредел +15%"+mark)}
+  if(g.k==="youth"&&game.y>=2012){pct+=10;PL.push("молодёжный рейв +10%"+mark)}
+  if(g.k==="fever"&&game.tags&&catOf(game.tags)===g.cat){pct+=10;PL.push("тематическая лихорадка +10%"+mark)}
+  if(g.k==="shorty"&&hl<8)shorty+=7;});
+ if(pct){const add=Math.round(sum*pct/100);L.push(["Проценты: "+PL.join(", "),add]);sum+=add}
+ if(has(p,"ice")){if(actual!=null&&actual<hl-3){const v=Math.min(10,Math.round(sum*.2));L.push(["Скользкий лёд −20%",-v]);sum-=v}else if(actual==null)notes.push("Скользкий лёд, если пройдёшь сильно быстрее HLTB")}
+ if(shorty){L.push(["Эпидемия коротышей",shorty]);sum+=shorty}
+ if(has(p,"bill")){const v=hl<=10?3:hl<=20?6:9;L.push(["Счёт за ЖКХ",-v]);sum-=v}
+ return{total:Math.round(sum),lines:L,notes};
+}
+function takeAllCount(p,k){return effs(p).filter(e=>e.k===k).length}
+const authorReward=r=>r>=10?8:r>=8?6:r>=6?4:r>=4?2:0;
+function maxOf(p,g){return score(p,g,null,false).total}
+
+/* ---------- условия открыток ---------- */
+function condRows(cond){
+ const r=[];if(!cond)return r;
+ r.push(["Теги",cond.tags&&cond.tags.length?cond.tags.map(tagRu).join(" + "):"любые"]);
+ r.push(["Длительность",cond.h!=null?P.HOURS[cond.h][0]:"любая до 30 ч"]);
+ r.push(["Годы",cond.y!=null?P.YEARS[cond.y][0]:"любые"]);
+ r.push(["Известность",cond.f!=null?P.FAME[cond.f][0]:"любая"]);
+ if(cond.dev)r.push(["Студия",cond.dev]);
+ return r;
+}
+function fxRows(p){
+ const r=[];effs(p).forEach(e=>{
+  if(e.k==="theme")r.push(["Тематический утренник","одна категория жанров"]);
+  if(e.k==="oldtales")r.push(["Дедушкины сказки","только до 2012"]);
+  if(e.k==="disco")r.push(["Молодёжная дискотека","только с 2012"]);
+  if(e.k==="chest")r.push(["Мешок с хламом","30% на случайную игру"]);
+  if(e.k==="snowball")r.push(["Снежок",e.data&&e.data.l||"жёсткое условие"]);
+ });return r;
+}
+function buildFilter(cond){
+ const F={};if(!cond)return F;
+ if(cond.tags&&cond.tags.length)F.tags=cond.tags.map(t=>TIDX[t]).filter(i=>i!=null);
+ F.h=cond.h!=null?P.HOURS[cond.h].slice(1):[0,30];
+ if(cond.y!=null)F.y=P.YEARS[cond.y].slice(1);
+ if(cond.f!=null)F.f=P.FAME[cond.f].slice(1);
+ if(cond.dev){const i=DEVS.indexOf(cond.dev);if(i>=0)F.dev=i}
+ return F;
+}
+function match(g,F){
+ if(F.tags&&!F.tags.every(i=>g.t.includes(i)))return false;
+ if(F.h&&(g.h<F.h[0]||g.h>F.h[1]))return false;
+ if(F.y&&(g.y<F.y[0]||g.y>F.y[1]))return false;
+ if(F.f&&(g.f<F.f[0]||g.f>F.f[1]))return false;
+ if(F.dev!=null&&g.d!==F.dev)return false;
+ if(F.cat!=null&&catOf(tagNames(g))!==F.cat)return false;
+ if(F.fx){for(const [k,v] of Object.entries(F.fx)){if(k==="y"&&(g.y<v[0]||g.y>v[1]))return false;if(k==="h"&&(g.h<v[0]||g.h>v[1]))return false}}
+ return true;
+}
+const countFor=cond=>{if(!S.gamesReady)return 0;const F=buildFilter(cond);let n=0;for(const g of G)if(match(g,F))n++;return n};
+
+/* ---------- действия ---------- */
+function guard(){if(ended()){toast("Ивент завершён");return false}if(!S.canWrite){toast("Нужна роль «Редактор»");return false}return true}
+async function join(){if(!guard())return;await savePlayer(newPlayer());addFeed({uid:S.me,msg:"{a} вступает в папсназ"})}
+async function putCard(card){
+ if(!guard())return false;
+ await S.db.collection("cards").add({author:S.me,ts:now(),status:"bag",takenBy:null,...card}).catch(err);
+ const p=me();if(p&&p.owed>0){const q=clone(p);q.owed--;await savePlayer(q)}
+ addFeed({uid:S.me,msg:card.golden?"{a} подкладывает в мешок золотую открытку":"{a} кладёт в мешок открытку"});
+ toast("Открытка в мешке!");return true;
+}
+async function takeCard(c){
+ const ref=S.db.collection("cards").doc(c.id);
+ try{const l=await ref.acquire({holder:S.me,ttlMs:5000});if(!l.acquired)return false;const s=await ref.get();if(!s.exists||s.data().status!=="bag")return false;await ref.update({status:"taken",takenBy:S.me,takenAt:now()});return true}catch(e){return false}
+}
+function blockers(p){const b=[];const c=p.cr||{};if((c.n||0)+(c.g||0)+(c.v||0))b.push("открой все хлопушки");if((p.mini||[]).length)b.push("сыграй мини-игры");if(p.owed>0)b.push("положи открытку в мешок");return b}
+async function draw(){
+ if(!guard())return;const p0=me();const bl=blockers(p0);if(bl.length)return toast("Сначала "+bl.join(", "));
+ const bag=S.cards.filter(c=>c.status==="bag"&&c.author!==S.me).sort(()=>Math.random()-.5);
+ if(!bag.length)return toast("В мешке нет чужих открыток — подожди, пока друзья подкинут");
+ for(const c of bag){if(await takeCard(c)){
+  const p=clone(me());p.card={id:c.id,author:c.author,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""};p.phase="card";p.turnNeg=[];p.turnOrd=0;
+  await savePlayer(p);addFeed({uid:S.me,b:c.author,msg:c.golden?"{a} вытягивает золотую открытку от {b}":"{a} вытягивает открытку от {b}"});return}}
+ toast("Все открытки разобрали прямо из-под носа, попробуй ещё");
+}
+async function roll(reroll){
+ if(!guard()||!S.gamesReady)return;let p=clone(me());
+ const F=buildFilter(p.card.cond);const fx={};const fromFx=[];
+ const theme=take(p,"theme");if(theme){let free=P.CATS.map((c,i)=>i).filter(i=>!(p.catsUsed||[]).includes(i));if(!free.length){p.catsUsed=[];free=P.CATS.map((c,i)=>i)}const c=rnd(free);p.catsUsed=[...(p.catsUsed||[]),c];F.cat=c;fromFx.push("cat")}
+ if(take(p,"oldtales")){fx.y=[0,2011];fromFx.push("fx")}
+ if(take(p,"disco")){fx.y=[2012,2100];fromFx.push("fx")}
+ takeAll(p,"snowball").forEach(s=>{if(s.data&&s.data.f){fx[s.data.f]=s.data.v;fromFx.push("fx")}});
+ if(Object.keys(fx).length)F.fx=fx;
+ const chest=take(p,"chest");
+ const played=new Set((p.played||[]).map(norm));
+ const pool=G.filter(g=>!played.has(norm(g.n)));
+ let list,relaxed=[],chestHit=false;
+ if(chest&&Math.random()<.3){chestHit=true;list=pool.filter(g=>g.h>=4&&g.h<=30)}
+ else{list=pool.filter(g=>match(g,F));
+  for(const f of ["f","dev","y","h","tags","cat","fx"]){if(list.length)break;if(F[f]==null)continue;delete F[f];relaxed.push(f);list=pool.filter(g=>match(g,F))}}
+ if(!list.length)return toast("Даже Дед Мороз ничего не нашёл — напиши судье");
+ const pick=rnd(list);
+ await snowfall(list,pick,relaxed,chestHit);
+ p=Object.assign(clone(me()),{eff:p.eff,catsUsed:p.catsUsed});
+ const garl=p.game&&p.game.garland;
+ p.game={...gameObj(pick),at:now(),garland:reroll?garl||0:(p.pendingGarland||0)};delete p.pendingGarland;p.phase="play";
+ await savePlayer(p);addFeed({uid:S.me,msg:(chestHit?"Мешок с хламом! ":"")+"{a} получает игру «"+pick.n+"»"});
+}
+async function pickGolden(g){
+ if(!guard())return;const p=clone(me());
+ p.game={...g,at:now(),garland:p.pendingGarland||0};delete p.pendingGarland;p.phase="play";
+ await savePlayer(p);addFeed({uid:S.me,msg:"{a} выбирает по золотой открытке «"+g.n+"»"});
+}
+async function complete(actual,rating,review){
+ if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
+ const res=score(p,g,actual,true);
+ const ann=[];
+ // снежная дуэль
+ let duel=null;
+ if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
+  if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
+ await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,hours:actual,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
+ if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
+ for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
+ if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
+  else{await addFeed({uid:S.me,pts:-duel.amt,b:duel.lead,msg:"{a} проигрывает снежную дуэль {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:duel.amt,b:S.me,msg:"{a} удерживает лидерство в снежной дуэли против {b}"});ann.push("Снежная дуэль проиграна: −"+duel.amt)}}
+ // хлопушки
+ if(!g.movie){
+  const hh=Math.min(actual,g.h);const ord=1+Math.min(3,Math.floor(g.h/10));
+  let gift=1+(hh>=15?1:0)+(hh>=25?1:0);if(globals().some(x=>x.k==="double"))gift*=2;
+  if(has(p,"lostgift")||has(p,"holebag")){gift=0;ann.push("Подарочная хлопушка потеряна")}
+  p.streak=(p.streak||0)+1;const v=p.streak%3===0?1:0;
+  p.cr={n:(p.cr.n||0)+ord,g:(p.cr.g||0)+gift,v:(p.cr.v||0)+v};p.turnOrd=ord;
+  ann.push("Хлопушки: обычных "+ord+", подарочных "+gift+(v?", гринчева 1":""));
+ }
+ ["glint","olivie","half","ntax","wind","ice","bill","holiday","hangover","lostgift","holebag","hard","matinee","cheat","corp"].forEach(k=>takeAll(p,k));
+ p.played=[...(p.played||[]),g.n];p.done=(p.done||0)+1;p.owed=(p.owed||0)+(g.movie?0:1);p.phase="idle";p.card=null;p.game=null;
+ await savePlayer(p);
+ showResult(res,ann,g);
+}
+async function dropGame(){
+ if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
+ const mx=Math.max(0,maxOf(p,g));let rate=.25;const pl=getE(p,"plaid"),sl=getE(p,"slide");
+ if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.1}else if(sl){take(p,"slide");rate=1}
+ const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
+ await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
+ ["ntax","half","wind"].forEach(k=>takeAll(p,k));
+ p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
+ await savePlayer(p);
+ openDlg(`<h2>Дроп</h2><p>Минус ${mand(loss)} (${Math.round(rate*100)}% от максимума ${mx}).</p><div class="golden"><div class="lab">Наказание</div><div class="task">${esc(pun)}</div></div><div class="acts"><button class="btn" data-close>Принято</button></div>`);
+}
+
+/* ---------- получение эффектов ---------- */
+async function gain(k,from){
+ let p=clone(me());const e=E[k];if(!e)return;const msgs=[];let pts=0;
+ const isNeg=e.c==="neg"||e.c==="vile";
+ if(isNeg){const h=getE(p,"honey");if(h){if(h.up&&!h.used){h.used=1}else take(p,"honey");await savePlayer(p);addFeed({uid:S.me,msg:"{a}: чай с мёдом отвёл «"+e.n+"»"});return"Чай с мёдом заблокировал эффект"}}
+ const others=Object.keys(S.players).filter(i=>i!==S.me);
+ const losePos=async(all)=>{if(has(p,"valenki")){take(p,"valenki");msgs.push("Валенки защитили ваши эффекты");return}const ps=posE(p);if(!ps.length)return;if(all){p.eff=p.eff.filter(x=>!(E[x.k]&&E[x.k].c==="pos"));msgs.push("Потеряны все положительные эффекты")}else{const x=rnd(ps);p.eff.splice(p.eff.indexOf(p.eff.find(y=>y===x||y.id===x.id)),1);msgs.push("Потерян эффект «"+E[x.k].n+"»")}};
+ switch(k){
+  case"gift4":pts=4;break;case"sock2":pts=2;break;case"coal":pts=-3;break;
+  case"place":pts=ranked().indexOf(S.me)+1;break;
+  case"carol":{const o=others.length?S.players[rnd(others)]:null;pts=o?posE(o).length:0;break}
+  case"swap":pts=negE(p).length-posE(p).length;break;
+  case"coat":{const lim=vileLimit(p);const c=vileCount(p);for(let i=0;i<Math.min(2,lim-c);i++)p.vile=[...(p.vile||[]),now()];break}
+  case"nohat":p.vile=[];break;
+  case"grinchbox":p.cr={...p.cr,v:(p.cr.v||0)+1};break;
+  case"taxman":pts=-Math.floor((p.turnOrd||0)/3);break;
+  case"salad":{const all=effs(p);if(all.length){const x=rnd(all);p.eff.splice(p.eff.indexOf(x),1);msgs.push("Сброшен эффект «"+E[x.k].n+"»")}break}
+  case"flu":await losePos(true);break;
+  case"cold":await losePos(false);break;
+  case"mask":{const o=others.filter(i=>posE(S.players[i]).length);if(!o.length){msgs.push("Копировать нечего");break}const src=rnd(o);const opts=[...new Set(posE(S.players[src]).map(x=>x.k))];
+   const ch=await choose("Маска Деда Мороза","Эффекты участника "+nm(src)+" — выбери, какой скопировать",opts.map(x=>({v:x,html:med(x)+" <b>"+esc(E[x].n)+"</b>"})));
+   if(ch){p=clone(me());addE(p,ch);msgs.push("Скопирован «"+E[ch].n+"»")}break}
+  case"diy":{await savePlayer(p);await receiveVile(rnd(VILE),S.me);return"Гадость прилетела в вас"}
+  case"honey":{const n=negE(p);if(n.length){const x=rnd(n);p.eff.splice(p.eff.indexOf(x),1);msgs.push("Снят эффект «"+E[x.k].n+"»")}else addE(p,"honey");break}
+  default:
+   if(e.t==="mini"){p.mini=[...(p.mini||[]),k];msgs.push("Мини-игра ждёт тебя в штабе")}
+   else addE(p,k,{from});
+ }
+ if(e.c==="neg")p.turnNeg=[...(p.turnNeg||[]),k];
+ await savePlayer(p);
+ if(pts)addFeed({uid:S.me,pts,msg:"{a}: «"+e.n+"»"});
+ return msgs.join(". ");
+}
+function addE(p,k,extra){
+ const e={id:uid(),k,ts:now(),...(extra||{})};if(e.from===undefined)delete e.from;
+ if(k==="holiday"){e.data={g:rnd(["shorty","oldies","youth","fever"]),cat:Math.floor(Math.random()*P.CATS.length)}}
+ if(k==="recipe"){const u=effs(p).filter(x=>P.UPG.includes(x.k)&&!x.up);if(u.length){rnd(u).up=1;return}}
+ if(P.UPG.includes(k)&&has(p,"recipe")){take(p,"recipe");e.up=1}
+ p.eff=[...(p.eff||[]),e];
+}
+const POOL=c=>Object.keys(E).filter(k=>E[k].c===c);
+const VILE=POOL("vile");
+function rollOrdinary(p){
+ const held=new Set(effs(p).map(e=>e.k));const damp=has(p,"damp");
+ const okPos=POOL("pos").filter(k=>E[k].t==="inst"||!held.has(k));
+ const okNeg=POOL("neg").filter(k=>!(p.turnNeg||[]).includes(k));
+ const r=Math.random()*100;let c=damp?(r<50?"neu":"neg"):(r<40?"pos":r<70?"neu":"neg");
+ const pool=c==="pos"?okPos:c==="neg"?okNeg:POOL("neu");return rnd(pool.length?pool:POOL("neu"));
+}
+async function openCracker(t){
+ if(!guard())return;let p=clone(me());if(!(p.cr&&p.cr[t]>0))return;
+ p.cr={...p.cr,[t]:p.cr[t]-1};
+ let k,special=null;
+ if(t==="n"){k=rollOrdinary(p);if(has(p,"damp"))take(p,"damp");
+  const eg=has(p,"elfgift"),et=has(p,"elftrick");if(eg)take(p,"elfgift");if(et)take(p,"elftrick");
+  if(eg&&E[k].c==="neg")special=["Подарок от эльфов","+4 лапки вместо «"+E[k].n+"»",4];
+  else if(et&&E[k].c==="pos")special=["Эльфийская подстава","−3 лапки вместо «"+E[k].n+"»",-3];}
+ else if(t==="g"){const held=new Set(effs(p).map(e=>e.k));const ok=POOL("pos").filter(x=>E[x].t==="inst"||!held.has(x));k=rnd(ok)}
+ else k=rnd(VILE);
+ await savePlayer(p);
+ if(special){await addFeed({uid:S.me,pts:special[2],msg:"{a}: «"+special[0]+"»"});return crackerDlg(t,null,special)}
+ if(t==="v")return crackerDlg(t,k,null,true);
+ const m=await gain(k);crackerDlg(t,k,null,false,m);
+}
+async function throwVile(k){
+ const others=Object.keys(S.players).filter(i=>i!==S.me);
+ if(!others.length){toast("Не в кого кидать — гадость сгорела");return}
+ const tg=await choose(E[k].n,"В кого кидаем?",others.map(i=>({v:i,html:`<b>${esc(nm(i))}</b> <span class="muted">гадостей за сутки ${vileCount(S.players[i])}/${vileLimit(S.players[i])}</span>`})));
+ const target=tg||rnd(others);
+ await send({target,from:S.me,kind:"vile",key:k});
+ addFeed({uid:S.me,b:target,msg:"{a} кидает «"+E[k].n+"» в {b}"});
+}
+async function receiveVile(k,from){
+ let p=clone(me());
+ if(vileCount(p)>=vileLimit(p)){addFeed({uid:S.me,b:from,msg:"«"+E[k].n+"» от {b} сгорает: у {a} исчерпан лимит гадостей"});return}
+ p.vile=[...(p.vile||[]),now()];
+ const h=getE(p,"honey");if(h){if(h.up&&!h.used)h.used=1;else take(p,"honey");await savePlayer(p);addFeed({uid:S.me,b:from,msg:"{a}: чай с мёдом отвёл «"+E[k].n+"» от {b}"});return}
+ if(k==="sparkler"){if(has(p,"valenki")){take(p,"valenki")}else{const ps=posE(p);if(ps.length){const x=rnd(ps);p.eff.splice(p.eff.indexOf(x),1)}}}
+ else if(k==="snowball"){const s=rnd([{f:"h",v:[10,60],l:"игры от 10 часов"},{f:"y",v:[0,2005],l:"только игры до 2006 года"}]);addE(p,"snowball",{from,data:s})}
+ else addE(p,k,{from});
+ await savePlayer(p);toast("В тебя прилетело: "+E[k].n);
+}
+let proc=false;
+async function processInbox(){
+ if(proc||!me())return;const mine=S.inbox.filter(m=>m.target===S.me&&!m.done).sort((a,b)=>a.ts-b.ts);if(!mine.length)return;proc=true;
+ try{for(const m of mine){await S.db.collection("inbox").doc(m.id).update({done:true}).catch(()=>{});
+  if(m.kind==="vile"&&E[m.key])await receiveVile(m.key,m.from);
+  else if(m.kind==="give"&&E[m.key]){const r=await gain(m.key,m.from);toast("Судья выдал эффект «"+E[m.key].n+"»"+(r?": "+r:""))}
+  else if(m.kind==="cracker"&&CR[m.key]){const p=clone(me());p.cr={...p.cr,[m.key]:(p.cr[m.key]||0)+1};await savePlayer(p);toast("Судья выдал хлопушку")}
+  else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую игру")}
+ }}finally{proc=false}
+}
+async function useEffect(id){
+ if(!guard())return;let p=clone(me());const x=(p.eff||[]).find(e=>e.id===id);if(!x)return;const e=E[x.k];
+ const need={play:"play",card:"card",idle:"idle"}[e.ph];
+ if(need==="play"&&p.phase!=="play")return toast("Можно только во время игры");
+ if(need==="card"&&!(p.phase==="card"))return toast("Можно только когда открытка на руках, до выбора игры");
+ if(need==="idle"&&!(p.phase==="idle"&&!blockers(p).length))return toast("Можно вместо новой открытки, когда всё открыто и сыграно");
+ if(x.k==="sled"&&p.card&&p.card.golden)return toast("Санки не работают на золотых открытках");
+ p.eff.splice(p.eff.indexOf(x),1);
+ if(has(p,"hangover")&&Math.random()<.5){await savePlayer(p);closeDlg();addFeed({uid:S.me,msg:"{a} пытается применить «"+e.n+"», но похмелье берёт своё"});return toast("Похмелье! Эффект сгорел впустую")}
+ closeDlg();
+ if(x.k==="garland"){p.pendingGarland=x.up?25:15;await savePlayer(p);addFeed({uid:S.me,msg:"{a} включает ёлочную гирлянду"});return}
+ if(x.k==="sled"){p.played=[...(p.played||[]),p.game.n];await savePlayer(p);addFeed({uid:S.me,msg:"{a} съезжает на санках с «"+p.game.n+"»"});return roll(true)}
+ if(x.k==="ticket"){const t=await askMovie();if(!t){p=clone(me());return}p=clone(me());p.eff=p.eff.filter(e=>e.id!==id);p.phase="play";p.card={id:null,author:null,golden:false,cond:null};p.game={n:t,y:0,h:0,f:0,tags:[],movie:1,at:now()};await savePlayer(p);addFeed({uid:S.me,msg:"{a} идёт на «Голубой огонёк» смотреть «"+t+"»"});return}
+ await savePlayer(p);addFeed({uid:S.me,msg:"{a} применяет «"+e.n+"»"});toast("Применено: "+e.n);
+}
+function askMovie(){return new Promise(res=>{openDlg(`<h2>Голубой огонёк</h2><p>Что смотришь? Кино, сериал, мультфильм или аниме общим хронометражем от 1 до 3 часов.</p><input type="text" id="mvN" maxlength="80"><div class="acts"><button class="btn" id="mvOk">Смотрю</button></div>`);
+ $("#mvOk").onclick=()=>{const v=$("#mvN").value.trim();if(!v)return toast("Впиши название");done(v)};const done=v=>{dlg.removeEventListener("cancel",c);closeDlg();res(v)};const c=()=>res(null);dlg.addEventListener("cancel",c,{once:true})})}
+
+/* ---------- мини-игры ---------- */
+async function finishMini(k,val,label){
+ let p=clone(me());const i=(p.mini||[]).indexOf(k);if(i>=0)p.mini.splice(i,1);
+ let v=val;const notes=[];
+ if(has(p,"cat")){take(p,"cat");v=v>0?0:v*2;notes.push("чёрный кот")}
+ if(has(p,"gamer")){v+=1;notes.push("игровик +1")}
+ await savePlayer(p);
+ await addFeed({uid:S.me,pts:v,msg:"{a} играет в «"+E[k].n+"»: "+label+(notes.length?" ("+notes.join(", ")+")":"")});
+ openDlg(`<h2>${esc(E[k].n)}</h2><p class="task">${esc(label)}</p><p>Итог: <b>${v>0?"+":""}${v}</b>${notes.length?" — "+esc(notes.join(", ")):""}</p><div class="acts"><button class="btn" data-close>Дальше</button></div>`);
+}
+function playMini(k){
+ const e=E[k];
+ if(e.mode==="self"){openDlg(`<h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${e.link?`<p><a href="${e.link}" target="_blank" rel="noopener">Открыть игру</a></p>`:""}<div class="lab">Какой результат?</div><div class="res">${e.tbl.map((r,i)=>`<button data-i="${i}"><b>${esc(r[0])}</b> — ${r[1]>0?"+":""}${r[1]}</button>`).join("")}</div>`);
+  dlgBody.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const r=e.tbl[+b.dataset.i];closeDlg();finishMini(k,r[1],r[0])});return}
+ if(e.mode==="riddles"){const qs=[...P.RIDDLES].sort(()=>Math.random()-.5).slice(0,5);let i=0,ok=0;
+  const step=()=>{if(i>=5){const r=e.tbl[5-ok];closeDlg();return finishMini(k,r[1],"отгадано "+ok+" из 5")}
+   openDlg(`<h2>Загадка ${i+1} из 5</h2><p class="task">${esc(qs[i][0])}</p><input type="text" id="rA" autocomplete="off"><div class="acts"><button class="btn" id="rOk">Ответить</button></div><p class="muted">Отгадано: ${ok}</p>`);
+   const go=()=>{const a=norm($("#rA").value);const right=qs[i][1].some(x=>norm(x)===a);if(right)ok++;toast(right?"Верно!":"Нет! Ответ: "+qs[i][1][0]);i++;step()};
+   $("#rOk").onclick=go;$("#rA").onkeydown=ev=>{if(ev.key==="Enter")go()};$("#rA").focus()};
+  return step()}
+ if(e.mode==="quiz"){const qs=[...P.QUIZ].sort(()=>Math.random()-.5).slice(0,5);let i=0,ok=0;
+  const step=()=>{if(i>=5){const r=e.tbl[5-ok];closeDlg();return finishMini(k,r[1],"верных ответов "+ok+" из 5")}
+   const q=qs[i];openDlg(`<h2>Вопрос ${i+1} из 5</h2><p class="task">${esc(q[0])}</p><div class="res">${q[1].map((o,j)=>`<button data-j="${j}">${esc(o)}</button>`).join("")}</div><p class="muted">Верно: ${ok}</p>`);
+   dlgBody.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{const right=+b.dataset.j===q[2];if(right)ok++;toast(right?"Верно!":"Нет! Правильно: "+q[1][q[2]]);i++;step()})};
+  return step()}
+ if(e.mode==="candy"){let drawn=0;const prize=[0,1,2,4,6,10];
+  const step=()=>{const bitter=1+drawn,total=6;openDlg(`<h2>Мешок с конфетами</h2><p>В мешке ${total} конфет, горьких: <b>${bitter}</b>. Сейчас на кону: <b>${prize[drawn]}</b>.</p><div class="candy">${Array.from({length:total},(_,j)=>`<button data-j="${j}" aria-label="Конфета ${j+1}"></button>`).join("")}</div><div class="acts">${drawn?`<button class="btn gold" id="cTake">Забрать ${prize[drawn]}</button>`:""}</div>`);
+   const tk=$("#cTake");if(tk)tk.onclick=()=>{closeDlg();finishMini(k,prize[drawn],"остановился на "+drawn+" сладких")};
+   dlgBody.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{const isBitter=Math.random()<bitter/total;b.classList.add(isBitter?"bitter":"sweet");dlgBody.querySelectorAll("[data-j]").forEach(x=>x.disabled=true);
+    setTimeout(()=>{if(isBitter){closeDlg();finishMini(k,-5,"горькая конфета на "+(drawn+1)+"-й попытке")}else{drawn++;if(drawn>=5){closeDlg();finishMini(k,prize[5],"все 5 сладких!")}else step()}},700)})};
+  return step()}
+}
+
+/* ---------- диалоги и анимации ---------- */
+const dlg=$("#dlg"),dlgBody=$("#dlgBody");
+function openDlg(html){dlgBody.innerHTML='<button class="x" aria-label="Закрыть" data-close>×</button>'+html;if(!dlg.open)dlg.showModal()}
+function closeDlg(){if(dlg.open)dlg.close()}
+dlg.addEventListener("click",e=>{if(dlg.dataset.lock)return;if(e.target===dlg||e.target.closest("[data-close]")){closeDlg();dlg.dispatchEvent(new Event("cancel"))}});
+function choose(title,sub,opts){return new Promise(res=>{
+ openDlg(`<h2>${esc(title)}</h2><p class="muted">${esc(sub)}</p><div class="res">${opts.map((o,i)=>`<button data-i="${i}">${o.html}</button>`).join("")}</div>`);
+ const done=v=>{dlgBody.removeEventListener("click",h);dlg.removeEventListener("cancel",c);closeDlg();res(v)};
+ const h=e=>{const b=e.target.closest("[data-i]");if(b)done(opts[+b.dataset.i].v)};const c=()=>res(null);
+ dlgBody.addEventListener("click",h);dlg.addEventListener("cancel",c,{once:true});
+})}
+function snowfall(list,pick,relaxed,chest){return new Promise(res=>{
+ const RL={f:"известность",dev:"студию",y:"годы",h:"длительность",tags:"теги",cat:"категорию",fx:"условия эффектов"};
+ openDlg(`<h2>${chest?"Мешок с хламом!":"Снегопад"}</h2><p class="muted">Подходящих игр: ${list.length}${relaxed.length?" · Дед Мороз ослабил: "+relaxed.map(r=>RL[r]).join(", "):""}</p><div class="snowfall" id="sf"></div><div class="acts" style="justify-content:flex-end"><button class="btn" id="sfOk" hidden>Принять подарок</button></div>`);
+ const box=$("#sf");const W=box.clientWidth||520;
+ [...list].sort(()=>Math.random()-.5).slice(0,18).forEach((g,i)=>{const f=document.createElement("div");f.className="flake";f.textContent=g.n;f.style.left=Math.max(0,Math.random()*(W-200))+"px";f.style.animationDuration=(2.2+Math.random()*1.6)+"s";f.style.animationDelay=(i*.12)+"s";f.style.setProperty("--r",(Math.random()*30-15)+"deg");box.append(f)});
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ setTimeout(()=>{const w=document.createElement("div");w.className="winner";w.innerHTML=`${esc(pick.n)}<div style="font:500 15px 'Roboto Condensed';text-transform:none;margin-top:6px">${pick.y} · ${fmtH(pick.h)} по HLTB</div>`;box.append(w);requestAnimationFrame(()=>w.classList.add("show"));const ok=$("#sfOk");ok.hidden=false;ok.onclick=()=>{closeDlg();res()}},reduce?100:3300);
+ dlg.addEventListener("cancel",()=>res(),{once:true});
+})}
+function crackerSVG(t){const c=CR[t].c;const conf=Array.from({length:24},()=>`<i class="conf" style="background:${rnd(["#c0283a","#d6aa55","#2f8f4e","#fff","#3b6fb0"])};--dx:${Math.round(Math.random()*340-170)}px;--dy:${Math.round(Math.random()*-180-20)}px"></i>`).join("");
+ return `<div class="cracker" id="cr" role="button" tabindex="0" aria-label="Открыть хлопушку"><svg viewBox="0 0 240 90" width="260"><g class="l"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="80" height="40" rx="6" fill="${c}"/><path d="M60 25v40M80 25v40" stroke="#fff6" stroke-width="4"/></g><g class="r"><rect x="120" y="25" width="80" height="40" rx="6" fill="${c}"/><path d="M160 25v40M180 25v40" stroke="#fff6" stroke-width="4"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></g></svg>${conf}</div>`}
+function crackerDlg(t,k,special,vile,msg){
+ const body=special?`<div class="bigef"><span class="kind" style="--c:var(--judge)">Судейские эльфы</span><h2>${esc(special[0])}</h2><p>${esc(special[1])}</p></div>`:
+  `<div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[E[k].c]}">${P.CAT_1[E[k].c]}</span><h2>${esc(E[k].n)}</h2><p>${esc(E[k].d)}</p>${msg?`<p><b>${esc(msg)}</b></p>`:""}</div>`;
+ openDlg(`<div class="lab" style="text-align:center">${({n:"Обычная хлопушка",g:"Подарочная хлопушка",v:"Гринчева хлопушка"})[t]}</div>${crackerSVG(t)}<div class="reveal">${body}<div class="acts" style="justify-content:center">${vile?`<button class="btn" id="vThrow">Выбрать цель</button>`:`<button class="btn" data-close>Дальше</button>`}</div></div>`);
+ const cr=$("#cr");const pop=()=>cr.classList.add("pop");cr.onclick=pop;cr.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")pop()};setTimeout(pop,400);
+ const vt=$("#vThrow");if(vt)vt.onclick=()=>throwVile(k);
+}
+function showResult(res,ann,g){
+ openDlg(`<h2>${g.movie?"Просмотрено":"Пройдено!"}</h2><p class="gt" style="font-size:22px">${esc(g.n)}</p><table class="tbl">${res.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${l[1]>0?"+":""}${l[1]}</td></tr>`).join("")}<tr><th>Итого</th><td class="n">${res.total>0?"+":""}${res.total}</td></tr></table>${res.notes.length?`<p class="muted">${res.notes.map(esc).join(" · ")}</p>`:""}${ann.length?`<p><b>${ann.map(esc).join("<br>")}</b></p>`:""}<div class="acts"><button class="btn" data-close>В штаб</button></div>`);
+}
+function completeForm(){
+ const p=me();const g=p.game;
+ if(g.movie){openDlg(`<h2>Посмотрел «${esc(g.n)}»?</h2><p>+20 лапок.</p><div class="acts"><button class="btn" id="mOk">Да</button></div>`);$("#mOk").onclick=()=>{closeDlg();complete(0,0,"")};return}
+ openDlg(`<h2>Прошёл «${esc(g.n)}»</h2><p class="muted">Сверь время на <a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">HowLongToBeat</a>. В базе — ${fmtH(g.h)}.</p>
+ <div class="grid3"><label class="fld">Часов наиграно<input id="fA" type="number" min="0.1" step="0.1" inputmode="decimal"></label><label class="fld">Оценка<select id="fR">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option ${n===7?"selected":""}>${n}</option>`).join("")}</select></label><div class="fld">Будет примерно<b id="fPrev" style="font-size:22px;color:var(--lac)">—</b></div></div>
+ <label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="fT" maxlength="300"></textarea></label>
+ <div class="acts"><button class="btn" id="fOk">Засчитать</button><button class="btn ghost sm" data-close>Отмена</button></div>`);
+ const pv=()=>{const a=+$("#fA").value;$("#fPrev").textContent=a>0?"+"+score(p,g,a,false).total:"—"};$("#fA").oninput=pv;
+ $("#fOk").onclick=()=>{const a=Math.round(+$("#fA").value*10)/10;if(!(a>0))return toast("Впиши время");closeDlg();complete(a,+$("#fR").value,$("#fT").value)};
+}
+
+/* ---------- рендер: участники ---------- */
+function statusOf(p){if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
+function renderPlayers(){
+ const ids=ranked();if(!S.selManual&&S.players[S.me])S.sel=S.me;if(!S.players[S.sel])S.sel=S.players[S.me]?S.me:ids[0]||S.me;
+ const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="rk">${n+1}</span><span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
+ const join=!me()?`<div class="acts"><button class="btn" id="join"${S.canWrite&&!ended()?"":" disabled"}>Вступить в папсназ</button></div>`:"";
+ return `<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch">${detail(S.sel)}</div></div>`;
+}
+function detail(id){
+ const p=S.players[id];
+ if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
+ const mine=id===S.me;const c=p.cr||{};const v=pts(id);
+ let h=`<div class="head"><h2>${esc(nm(id))}</h2><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}<span title="Гадостей за сутки">гадости ${vileCount(p)}/${vileLimit(p)}</span></div></div>`;
+ h+=`<div class="muted">${mand(v)} · пройдено ${p.done||0} · дропов ${p.drops||0} · серия без дропов ${p.streak||0}</div><div class="divider"></div>`;
+ h+=gameBlock(p,mine);
+ if(mine)h+=actionBlock(p);
+ const es=effs(p);
+ h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
+ const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
+ h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
+ return h;
+}
+function gameBlock(p,mine){
+ if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
+  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0"><a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">Открыть на HLTB</a></p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
+ if(p.phase==="card"&&p.card){const c=p.card;
+  if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
+  return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
+ return `<div class="lab">Игра</div><p class="muted">${esc(statusOf(p))}</p>`;
+}
+const UI={q:"",manual:false};
+function actionBlock(p){
+ const c=p.cr||{};let h=`<div class="acts">`;
+ if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}`;
+ if(p.phase==="card"&&p.card&&!p.card.golden)h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
+ if(p.phase==="idle"){
+  ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
+  (p.mini||[]).forEach(k=>h+=`<button class="btn gold" data-mini="${k}">Сыграть: ${esc(E[k].n)}</button>`);
+  if(p.owed>0)h+=`<a class="btn" href="#meshok">Положить открытку (${p.owed})</a>`;
+  else if(!(c.n||c.g||c.v)&&!(p.mini||[]).length)h+=`<button class="btn" id="aDraw">Тянуть открытку · в мешке ${S.cards.filter(x=>x.status==="bag"&&x.author!==S.me).length}</button>`;
+ }
+ h+=`</div>`;
+ if(p.phase==="card"&&p.card&&p.card.golden){
+  h+=`<div style="margin-top:12px"><label class="fld">Поиск игры в базе<input type="text" id="gS" value="${esc(UI.q)}" placeholder="Начни вводить название" autocomplete="off"></label><div class="res" id="gR">${searchHTML(UI.q)}</div>
+  <details style="margin-top:10px"${UI.manual?" open":""}><summary class="lab" style="cursor:pointer">Игры нет в базе</summary><div class="grid3" style="margin-top:8px"><label class="fld">Название<input type="text" id="mN" maxlength="80"></label><label class="fld">Часов по HLTB<input type="number" id="mH" step="0.1" min="0.5"></label><label class="fld">Год<input type="number" id="mY" min="1975" max="2027"></label></div><div class="acts"><button class="btn sm" id="mOk">Взять эту игру</button></div></details></div>`;
+ }
+ return h;
+}
+function searchHTML(q){
+ const n=norm(q);if(n.length<2||!S.gamesReady)return"";
+ const played=new Set((me().played||[]).map(norm));
+ const r=G.filter(g=>norm(g.n).includes(n)).sort((a,b)=>b.f-a.f).slice(0,12);
+ return r.map(g=>`<button data-pick="${esc(g.n)}"${played.has(norm(g.n))?" disabled":""}><b>${esc(g.n)}</b> <span class="muted">${g.y} · ${fmtH(g.h)}${g.d>=0?" · "+esc(DEVS[g.d]):""}</span></button>`).join("")||`<span class="muted">Ничего не нашлось</span>`;
+}
+function effPopup(id,who){
+ const p=S.players[who];const x=(p.eff||[]).find(e=>e.id===id);if(!x)return;const e=E[x.k];const mine=who===S.me;
+ openDlg(`<div class="bigef">${med(x.k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}${x.up?" ★":""}</h2><p>${esc(e.d)}</p>${x.up&&e.up?`<p><b>Усилено:</b> ${esc(e.up)}</p>`:""}${x.data&&x.data.l?`<p><b>${esc(x.data.l)}</b></p>`:""}${x.k==="holiday"&&x.data?`<p><b>Выпало: ${esc(E[x.data.g].n)}${x.data.g==="fever"?" — "+esc(P.CATS[x.data.cat].n):""}</b></p>`:""}${x.from?`<p class="muted">От: ${esc(nm(x.from))}</p>`:""}<p class="lab">${P.T_N[e.t]||""}${e.ph?" · "+P.PH_N[e.ph]:""}</p>${mine&&e.t==="man"?`<button class="btn" id="useE">Использовать</button>`:""}</div>`);
+ const u=$("#useE");if(u)u.onclick=()=>useEffect(id);
+}
+
+/* ---------- рендер: мешок ---------- */
+const BLD={mode:"n",tags:[],h:null,y:null,f:null,dev:"",note:"",task:""};
+function renderBag(){
+ const bag=S.cards.filter(c=>c.status==="bag");const mine=bag.filter(c=>c.author===S.me);const p=me();
+ const n=countFor(BLD);
+ let b=`<div class="head"><h2>Открытка в мешок</h2><div class="chips"><button class="chip ${BLD.mode==="n"?"on":""}" data-mode="n">Обычная</button><button class="chip ${BLD.mode==="g"?"on":""}" data-mode="g">Золотая</button></div></div>`;
+ if(BLD.mode==="n"){
+  b+=`<p class="muted">Сайт сам роллит игру по этим условиям. Тегов можно выбрать до трёх — у игры должны быть все.</p>`;
+  P.TAG_GROUPS.forEach(([g,ts])=>{b+=`<div class="lab" style="margin-top:10px">${g}</div><div class="chips">${ts.map(t=>`<button class="chip ${BLD.tags.includes(t)?"on":""}" data-tag="${esc(t)}"${!BLD.tags.includes(t)&&BLD.tags.length>=3?" disabled":""}>${esc(tagRu(t))}</button>`).join("")}</div>`});
+  const known=new Set(P.TAG_GROUPS.flatMap(g=>g[1]));const custom=BLD.tags.filter(t=>!known.has(t));
+  b+=`<div class="lab" style="margin-top:10px">Свой тег — любой из ${TAGS.length} тегов HLTB</div>${custom.length?`<div class="chips" style="margin-bottom:6px">${custom.map(t=>`<button class="chip on" data-tag="${esc(t)}">${esc(tagRu(t))} ×</button>`).join("")}</div>`:""}<div class="acts" style="margin-top:0"><input type="text" id="bTag" list="alltags" placeholder="Начни вводить: Metroidvania, Souls, Survival…" style="flex:1"${BLD.tags.length>=3?" disabled":""}><button class="btn sm" id="bTagOk"${BLD.tags.length>=3?" disabled":""}>Добавить</button></div><datalist id="alltags">${TAGS.map(t=>`<option value="${esc(tagRu(t)===t?t:tagRu(t)+" ("+t+")")}">`).join("")}</datalist>`;
+  const grp=(lab,key,arr)=>`<div class="lab" style="margin-top:10px">${lab}</div><div class="chips"><button class="chip ${BLD[key]==null?"on":""}" data-k="${key}" data-v="">Любая</button>${arr.map((a,i)=>`<button class="chip ${BLD[key]===i?"on":""}" data-k="${key}" data-v="${i}">${esc(a[0])}</button>`).join("")}</div>`;
+  b+=grp("Длительность по HLTB","h",P.HOURS)+grp("Годы выхода","y",P.YEARS)+grp("Известность","f",P.FAME);
+  b+=`<div class="lab" style="margin-top:10px">Студия (необязательно)</div><input type="text" id="bDev" list="devs" value="${esc(BLD.dev)}" placeholder="Например, Capcom"><datalist id="devs">${DEVSET.slice(0,4000).map(d=>`<option value="${esc(d)}">`).join("")}</datalist>`;
+  b+=`<div class="lab" style="margin-top:10px">Пожелание (необязательно)</div><input type="text" id="bNote" maxlength="80" value="${esc(BLD.note)}" placeholder="С Новым годом, страдай">`;
+  b+=`<div class="acts"><button class="btn" id="bPut"${n<3||!p?" disabled":""}>Положить в мешок</button><b>Подходит игр: ${S.gamesReady?n:"…"}</b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}</div>`;
+ }else{
+  b+=`<p class="muted">Свободное задание — тот, кто вытянет, сам выберет игру под него. Можно вписать и конкретную игру. Золотая открытка даёт ×1,25 к лапкам.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
+ }
+ if(!p)b+=`<p class="muted">Чтобы класть открытки, вступи в папсназ на вкладке «Участники».</p>`;
+ const env=bag.map(c=>c.author===S.me?"":`<div class="env ${c.golden?"gold":""}"><span class="seal"></span></div>`).join("");
+ const my=mine.map(c=>`<div class="hi"><div>${c.golden?`<b>Золотая:</b> ${esc(c.task)}`:condRows(c.cond).filter(r=>!/^люб/.test(r[1])).map(r=>esc(r[1])).join(" · ")||"без условий"}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Забрать</button></div>`).join("");
+ return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,360px)"><div class="parch">${b}</div><div class="parch"><h3>Мешок Деда Мороза</h3><p class="muted">Открыток: ${bag.length}, из них золотых ${bag.filter(c=>c.golden).length}</p>${env?`<div class="bag">${env}</div>`:`<div class="empty">Чужих открыток нет</div>`}<div class="divider"></div><div class="lab">Твои открытки в мешке</div>${my?`<div class="hist">${my}</div>`:`<p class="muted">Нет</p>`}</div></div>`;
+}
+
+/* ---------- рендер: правила, эффекты, лента, мастерская ---------- */
+function renderRules(){
+ const r=P.RULES.find(x=>x.k===S.rule)||P.RULES[0];
+ const prizes=S.config.prizes?`<div class="golden">${esc(S.config.prizes).replace(/\n/g,"<br>")}</div>`:"";
+ const pun=(S.config.punish||[]).length?`<div class="lab" style="margin-top:12px">Наказания за дроп</div><ol>${S.config.punish.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:"";
+ let body=r.h;if(r.k==="prizes")body=body.replace('<div id="prizeList"></div>',prizes);if(r.k==="drop")body+=pun;
+ return `<div class="cols"><div class="parch side">${P.RULES.map(x=>`<button class="sec ${x.k===r.k?"on":""}" data-rule="${x.k}">${esc(x.n)}</button>`).join("")}</div><div class="parch"><h2>${esc(r.n)}</h2><div class="prose">${body}</div></div></div>`;
+}
+function renderEffects(){
+ const k=E[S.eff]?S.eff:"gift4";const e=E[k];
+ const side=Object.keys(P.CAT_N).map(c=>`<div class="cat" style="color:${CATC[c]}">${P.CAT_N[c]}</div>${Object.keys(E).filter(x=>E[x].c===c).map(x=>`<button class="sec ${x===k?"on":""}" data-effk="${x}">${esc(E[x].n)}</button>`).join("")}`).join("");
+ const tbl=e.tbl?`<table class="tbl">${e.tbl.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${r[1]>0?"+":""}${r[1]}</td></tr>`).join("")}</table>`:"";
+ return `<div class="cols"><div class="parch side" style="max-height:75vh;overflow:auto">${side}</div><div class="parch"><div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}</h2><p class="prose">${esc(e.d)}</p>${e.up?`<p class="prose"><b>Усиление «Бабушкиным рецептом»:</b> ${esc(e.up)}</p>`:""}${tbl}<p class="lab">${e.t?P.T_N[e.t]:""}${e.ph?" · "+P.PH_N[e.ph]:""}</p></div></div></div>`;
+}
+function ago(ts){const m=Math.round((now()-ts)/6e4);if(m<1)return"сейчас";if(m<60)return m+" мин";const h=Math.round(m/60);if(h<24)return h+" ч";return Math.round(h/24)+" д"}
+function renderFeed(){
+ const f=S.feed.slice(0,250);
+ return `<div class="parch"><h2>Лента</h2>${f.length?`<div class="feed">${f.map(x=>{const t=esc(String(x.msg||"")).replace("{a}","<b>"+esc(nm(x.uid))+"</b>").replace("{b}","<b>"+esc(nm(x.b))+"</b>");const pp=typeof x.pts==="number"&&x.pts!==0?`<span class="p ${x.pts>0?"plus":"minus"}">${x.pts>0?"+":""}${x.pts}</span>`:"<span></span>";return `<div class="fe"><time>${ago(x.ts||0)}</time><div>${t}</div>${pp}</div>`}).join("")}</div>`:`<div class="empty">Тут будут прохождения, хлопушки и гадости</div>`}</div>`;
+}
+const ADM={pun:""};
+function renderAdm(){
+ if(!S.owner)return"";
+ const ids=Object.keys(S.players);const opt=ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))}</option>`).join("");
+ const bag=S.cards.filter(c=>c.status==="bag");const gl=globals();
+ return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+ <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
+ <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
+ <div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить награды и дату</button></div></div>
+ <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
+ <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
+ ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
+ <div class="divider"></div><h3>Участник</h3><select id="aP">${opt}</select>
+ <div class="grid3" style="margin-top:8px"><label class="fld">Лапки<input type="number" id="aPts" value="5"></label><label class="fld" style="grid-column:span 2">Причина<input type="text" id="aWhy" maxlength="80"></label></div>
+ <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
+ <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}">${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
+ <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Гринчева</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
+ <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
+}
+async function judgeCracker(eff){
+ const k=eff||rnd(Object.keys(E).filter(x=>E[x].c==="judge"||E[x].c==="glob"));const e=E[k];const ids=Object.keys(S.players);
+ if(e.c==="glob"){
+  if(k==="plague"){for(const i of ids)await send({target:i,from:S.me,kind:"vile",key:rnd(VILE)});}
+  else{const g={k,until:now()+e.hours*36e5};if(k==="fever")g.cat=Math.floor(Math.random()*P.CATS.length);await saveConfig({globals:[...globals(),g]})}
+  addFeed({uid:S.me,msg:"Глобальное событие: «"+e.n+"»"+(k==="fever"?"":"")});return toast("Запущено: "+e.n)}
+ if(!ids.length)return toast("Нет участников");
+ if(k==="elfgift"||k==="elftrick"){const t=await choose(e.n,e.d,ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!t)return;await send({target:t,from:S.me,kind:"give",key:k});addFeed({uid:t,msg:"Судья: «"+e.n+"» для {a}"});return}
+ if(k==="grinchrun"){const t=rnd(ids);const v=rnd(VILE);await send({target:t,from:S.me,kind:"vile",key:v});addFeed({uid:t,msg:"Гринч сбежал от судьи и кинул «"+E[v].n+"» в {a}"});return toast("Гринч прилетел в "+nm(t))}
+ if(k==="voice"){const t=rnd(ids);const r=await choose(e.n,nm(t)+" должен спеть новогоднюю песню",[{v:5,html:"<b>Спел</b> — +5"},{v:-5,html:"<b>Отказался</b> — −5"}]);if(r==null)return;addFeed({uid:t,pts:r,msg:"Лучший голос папсназа: {a} "+(r>0?"поёт":"отказывается петь")});return}
+ if(k==="duel"){const a=await choose(e.n,"Кто победил в дуэли?",ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!a)return;const b=await choose(e.n,"Кто проиграл?",ids.filter(i=>i!==a).map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!b)return;addFeed({uid:a,pts:5,b,msg:"{a} побеждает {b} в снежной дуэли"});addFeed({uid:b,pts:-2,b:a,msg:"{a} проигрывает снежную дуэль {b}"});return}
+}
+
+/* ---------- маршруты и события ---------- */
+const VIEWS=["uchastniki","meshok","pravila","effekty","lenta","masterskaya"];
+const view=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)&&(h!=="masterskaya"||S.owner)?h:"uchastniki"};
+let rt=0;function schedule(){cancelAnimationFrame(rt);rt=requestAnimationFrame(render)}
+function render(){
+ const v=view();document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));$("#admTab").hidden=!S.owner;
+ const ids=Object.keys(S.players);$("#pCount").textContent=ids.length+" "+plural(ids.length,"участник","участника","участников")+(S.config.end?" · финал "+new Date(S.config.end).toLocaleDateString("ru",{day:"numeric",month:"long"}):"");
+ const pm=$("#pMine");pm.hidden=!me();if(me())pm.textContent=mand(pts(S.me));
+ if(!S.ready)return;
+ const a=document.activeElement;if(a&&$("#view").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
+ const html=v==="uchastniki"?renderPlayers():v==="meshok"?renderBag():v==="pravila"?renderRules():v==="effekty"?renderEffects():v==="lenta"?renderFeed():renderAdm();
+ $("#view").innerHTML=html;bindView();processInbox();resolveNames();
+}
+function bindView(){
+ const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
+ on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aDone",completeForm);
+ on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
+ const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
+ on("#mOk",()=>{const n=$("#mN").value.trim(),h=+$("#mH").value,y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, часы и год");UI.q="";pickGolden({n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1})});
+ // мешок
+ const dv=$("#bDev");if(dv){dv.onchange=()=>{BLD.dev=dv.value.trim();schedule()};dv.onblur=()=>{if(BLD.dev!==dv.value.trim()){BLD.dev=dv.value.trim();schedule()}}}
+ on("#bTagOk",()=>{const v=($("#bTag").value||"").trim().toLowerCase();if(!v)return;const t=TAGS.find(x=>x.toLowerCase()===v||tagRu(x).toLowerCase()===v||(tagRu(x)+" ("+x+")").toLowerCase()===v);if(!t)return toast("Такого тега нет в базе HLTB — выбери из подсказок");if(!BLD.tags.includes(t)&&BLD.tags.length<3)BLD.tags=[...BLD.tags,t];$("#bTag").value="";$("#bTag").blur();schedule()});
+ const nt=$("#bNote");if(nt)nt.oninput=()=>BLD.note=nt.value;
+ const tk=$("#bTask");if(tk)tk.oninput=()=>BLD.task=tk.value;
+ on("#bPut",async()=>{const b=$("#bPut");b.disabled=true;let ok;
+  if(BLD.mode==="g"){const t=BLD.task.trim();if(t.length<3){b.disabled=false;return toast("Напиши задание")}ok=await putCard({golden:true,task:t.slice(0,200)});if(ok)BLD.task=""}
+  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,f:BLD.f,dev:BLD.dev||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:""})}}
+  schedule()});
+ // админ
+ on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
+ on("#aSave",()=>{saveConfig({prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null});toast("Сохранено")});
+ on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
+ on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
+ on("#aEffOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"give",key:$("#aEff").value});addFeed({uid:i,msg:"Судья выдаёт {a} эффект «"+E[$("#aEff").value].n+"»"});toast("Отправлено")});
+ on("#aCrOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"cracker",key:$("#aCr").value});toast("Отправлено")});
+ on("#aReset",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"reset"});addFeed({uid:i,msg:"Судья снимает текущую игру {a} без штрафа"});toast("Отправлено")});
+}
+document.addEventListener("click",e=>{
+ const t=e.target;let b;
+ if(b=t.closest("[data-sel]")){S.sel=b.dataset.sel;S.selManual=b.dataset.sel!==S.me;UI.q="";return render()}
+ if(b=t.closest("[data-eff]"))return effPopup(b.dataset.eff,b.dataset.who);
+ if(b=t.closest("[data-crack]"))return openCracker(b.dataset.crack);
+ if(b=t.closest("[data-mini]"))return playMini(b.dataset.mini);
+ if(b=t.closest("[data-pick]")){const g=G.find(x=>x.n===b.dataset.pick);if(g){UI.q="";pickGolden(gameObj(g))}return}
+ if(b=t.closest("[data-rule]")){S.rule=b.dataset.rule;return render()}
+ if(b=t.closest("[data-effk]")){S.eff=b.dataset.effk;return render()}
+ if(b=t.closest("[data-mode]")){BLD.mode=b.dataset.mode;return render()}
+ if(b=t.closest("[data-tag]")){const v=b.dataset.tag;BLD.tags=BLD.tags.includes(v)?BLD.tags.filter(x=>x!==v):[...BLD.tags,v].slice(0,3);return render()}
+ if(b=t.closest("[data-k]")){BLD[b.dataset.k]=b.dataset.v===""?null:+b.dataset.v;return render()}
+ if(b=t.closest("[data-delc]")){S.db.collection("cards").doc(b.dataset.delc).delete().then(async()=>{const c=S.cards.find(x=>x.id===b.dataset.delc);if(c&&c.author===S.me&&me()){const q=clone(me());q.owed=(q.owed||0)+1;await savePlayer(q)}}).catch(err);return}
+ if(b=t.closest("[data-delp]")){const a=[...(S.config.punish||[])];a.splice(+b.dataset.delp,1);saveConfig({punish:a});return}
+});
+addEventListener("hashchange",()=>{render();scrollTo({top:0})});
+let nreq=0;async function resolveNames(){
+ if(S.http||S.demo||!S.user||!S.user.profiles)return;
+ const ids=[...new Set([...Object.keys(S.players),...S.feed.map(f=>f.uid),...S.feed.map(f=>f.b),...S.cards.map(c=>c.author)].filter(Boolean))].filter(i=>!(i in S.names));
+ if(!ids.length)return;const n=++nreq;
+ try{const ps=await S.user.profiles(ids);if(n!==nreq)return;ids.forEach(i=>S.names[i]=(ps&&ps[i]&&ps[i].name)||"Боец");schedule()}catch(e){}
+}
+
+/* ---------- декор ---------- */
+(function(){const s=$("#lights");const n=26;let h='<path d="M0 6 '+Array.from({length:n},(_,i)=>`Q${(i+.5)*1160/n} 22 ${(i+1)*1160/n} 6`).join(" ")+'" fill="none" stroke="#1d2a1d" stroke-width="2"/>';
+ const cols=["#ff4d5e","#ffd166","#5ee08f","#5ab8ff","#ff8bd1"];for(let i=0;i<n;i++){const x=(i+.5)*1160/n;h+=`<g class="b" style="animation-delay:${(i%5)*.45}s"><rect x="${x-2.5}" y="13" width="5" height="4" fill="#555"/><ellipse cx="${x}" cy="22" rx="5" ry="7" fill="${cols[i%5]}"/><ellipse cx="${x}" cy="22" rx="9" ry="11" fill="${cols[i%5]}" opacity=".25"/></g>`}s.innerHTML=h})();
+if(A.bg){const b=$("#bgimg");b.style.backgroundImage=`url(${A.bg})`;b.hidden=false;$("#scene").style.display="none"}
+(function(){const c=$("#snow");const x=c.getContext("2d");let W,H,fl=[];
+ const rs=()=>{W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;fl=Array.from({length:Math.round(W/12)},()=>({x:Math.random()*W,y:Math.random()*H,r:(Math.random()*2+.6)*devicePixelRatio,s:Math.random()*.6+.25,d:Math.random()*6}))};
+ addEventListener("resize",rs);rs();
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches){x.fillStyle="rgba(255,255,255,.8)";fl.forEach(f=>{x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()});return}
+ let t=0;const tick=()=>{t+=.01;x.clearRect(0,0,W,H);x.fillStyle="rgba(255,255,255,.85)";for(const f of fl){f.y+=f.s*devicePixelRatio;f.x+=Math.sin(t+f.d)*.3;if(f.y>H){f.y=-4;f.x=Math.random()*W}x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()}requestAnimationFrame(tick)};tick();
+})();
+render();loadGames();
+boot().catch(e=>{console.log(e);banner("Не удалось запустить страницу","red")});
+}
