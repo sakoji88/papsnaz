@@ -378,6 +378,24 @@ async function pickGolden(g){/*ручной выбор: золотая или с
 const cardSnap=c=>c?{author:c.author||null,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""}:null;
 function cardPeek(c,label){if(!c)return"";const body=c.golden?`<div class="cond"><span>Задание</span><b>${esc(c.task||"—")}</b></div>`:(c.cond?condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(""):`<p class="muted">Без условий</p>`);
  return `<details class="cpeek" data-pk="${hash((label||"")+JSON.stringify(c))}"><summary>${esc(label||"Открытка")} ${c.golden?"· золотая ":""}от ${esc(nm(c.author))}</summary><div class="cpeek-b">${body}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}</div></details>`}
+function swapForm(){
+ const p=me();if(!p||!p.game)return;const old=p.game;
+ openDlg(`<h2>Заменить игру</h2><p class="muted">Сейчас: «${esc(old.n)}». Впиши игру, на которую меняешь, — например, другое издание, ремастер или то, чего нет в базе. Если такая игра есть в базе, часы и год подтянутся сами.</p>
+ <div class="lab" style="margin-top:8px">Название</div><input type="text" id="swN" maxlength="120" placeholder="Название игры" autocomplete="off"><div id="swHint" class="muted" style="font-size:13px;min-height:1.2em;margin-top:4px"></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px"><div><div class="lab">Часов по HLTB</div><input type="number" id="swH" min="0.5" max="300" step="0.5" placeholder="12"></div><div><div class="lab">Год выхода</div><input type="number" id="swY" min="1970" max="2030" step="1" placeholder="2015"></div></div>
+ <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-close>Отмена</button><button class="btn" id="swOk">Заменить</button></div>`);
+ const N=$("#swN"),H=$("#swH"),Y=$("#swY"),hint=$("#swHint");let found=null;
+ N.oninput=()=>{const v=norm(N.value.trim());found=v?G.find(g=>norm(g.n)===v)||null:null;
+  if(found){H.value=Math.round(found.h*10)/10;Y.value=found.y;hint.textContent="Нашлась в базе: "+found.n+" · "+found.y+" · "+fmtH(found.h)}else hint.textContent=N.value.trim()?"В базе нет — впиши часы и год сам (смотри на HLTB)":""};
+ N.focus();
+ $("#swOk").onclick=async()=>{const n=N.value.trim(),h=+H.value,y=+Y.value;if(!n)return toast("Впиши название");if(!found&&(!(h>0)||!(y>1970)))return toast("Впиши часы и год");
+  if(norm(n)===norm(old.n))return toast("Это та же игра");
+  const q=clone(me());if(!q||!q.game)return closeDlg();
+  const base=found?gameObj(found):{n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1};
+  if(found&&h>0)base.h=Math.round(h*10)/10;
+  q.game={...q.game,...base,n:base.n,at:now(),swapped:old.n};q.game.seen=[...(old.seen||[]),base.n];
+  await savePlayer(q);addFeed({uid:S.me,msg:"{a} заменяет «"+old.n+"» на «"+base.n+"»"});closeDlg();toast("Игра заменена")};
+}
 async function complete(actual,rating,review){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
  const res=score(p,g,actual,true);
@@ -738,7 +756,7 @@ function gameBlock(p,mine){
 const UI={q:"",manual:false};
 function actionBlock(p){
  const c=p.cr||{};let h=`<div class="acts">`;
- if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}${canReroll(p)?`<button class="btn ghost" id="aRe">Реролл (${rrLeft(p)})</button>`:""}`;
+ if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}${canReroll(p)?`<button class="btn ghost" id="aRe">Реролл (${rrLeft(p)})</button>`:""}${p.game.movie?"":`<button class="btn ghost" id="aSwap">Заменить</button>`}`;
  if(p.phase==="card"&&p.card&&!p.card.golden&&!isManual(p.card))h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
  if(p.phase==="idle"){
   ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
@@ -887,7 +905,7 @@ function render(){
 }
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
- on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);
+ on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);on("#aSwap",swapForm);
  on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 50% от максимума ("+Math.round(mx*.5)+"), эффекты могут это изменить, и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
  const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
  on("#avGOk",async()=>{const i=$("#aP").value,f=$("#avG").value;if(!i||!f)return;const src="img/avatars/"+f;await S.db.collection("avatars").doc(i).set({img:src}).catch(err);S.av[i]=src;toast("Аватарка для "+nm(i)+" стоит");schedule()});
