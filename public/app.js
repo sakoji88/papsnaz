@@ -305,6 +305,7 @@ function guard(){if(ended()){toast("Ивент завершён");return false}i
 async function join(){if(!guard())return;await savePlayer(newPlayer());addFeed({uid:S.me,msg:"{a} вступает в папсназ"})}
 async function putCard(card){
  if(!guard())return false;
+ if(!card.golden){const p=me();if(!p)return false;if(!(p.owed>0)){toast("Новую открытку можно положить только после прохождения игры");return false}}
  await S.db.collection("cards").add({author:S.me,ts:now(),status:"bag",takenBy:null,...card}).catch(err);
  const p=me();if(p&&p.owed>0&&!card.golden){const q=clone(p);q.owed--;await savePlayer(q)}
  addFeed({uid:S.me,msg:card.golden?"{a} подкладывает в мешок золотую открытку":"{a} кладёт в мешок открытку"});
@@ -783,10 +784,12 @@ function renderBag(){
   b+=`<div class="lab" style="margin-top:10px">Студия (необязательно)</div><input type="text" id="bDev" list="devs" value="${esc(BLD.dev)}" placeholder="Например, Capcom"><datalist id="devs">${DEVSET.slice(0,4000).map(d=>`<option value="${esc(d)}">`).join("")}</datalist>`;
   b+=`<div class="lab" style="margin-top:10px">Пожелание (необязательно)</div><input type="text" id="bNote" maxlength="80" value="${esc(BLD.note)}" placeholder="С Новым годом, страдай">`;
   const cust=!!BLD.custom.trim();
-  b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p?" disabled":""}>Положить в мешок</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: <span id="bCnt">${S.gamesReady?n:"…"}</span></b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
+  const owed=p?Math.max(0,p.owed||0):0;
+  b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p||!owed?" disabled":""}>Положить в мешок${p?` (${owed})`:""}</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: <span id="bCnt">${S.gamesReady?n:"…"}</span></b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
  }else{
   b+=`<p class="muted">Золотые открытки кладёт только судья. Они лежат в отдельном запасе и выпадают с шансом ${Math.round(goldChance()*100)}%, гарантированно после ${PITY} обычных подряд или по «Золотому билету». Свободное задание — вытянувший сам выбирает игру. Даёт +5 лапок к прохождению.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
  }
+ if(p&&BLD.mode==="n"&&!(p.owed>0))b+=`<div class="golden" style="margin-top:12px">Сейчас класть нечего. Новая открытка открывается за каждую пройденную игру (дроп и кино не считаются). На старте у всех по две.</div>`;
  if(!p)b+=`<p class="muted">Чтобы класть открытки, вступи в папсназ на вкладке «Участники».</p>`;
  const env=bag.filter(c=>!c.golden).map(c=>c.author===S.me?"":`<div class="env"><span class="seal"></span></div>`).join("");
  const my=mine.map(c=>`<div class="hi"><div>${c.golden?`<b>Золотая:</b> ${esc(c.task)}`:condRows(c.cond).filter(r=>!/^люб/.test(r[1])).map(r=>esc(r[1])).join(" · ")||"без условий"}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Забрать</button></div>`).join("");
@@ -898,7 +901,7 @@ function bindView(){
  const nt=$("#bNote");if(nt)nt.oninput=()=>BLD.note=nt.value;
  const ml=$("#mcLo"),mh=$("#mcHi");if(ml&&mh){const upd=fin=>{let lo=+ml.value,hi=+mh.value;if(lo>hi){if(document.activeElement===ml){lo=hi;ml.value=lo}else{hi=lo;mh.value=hi}}
    BLD.mc=lo<=0&&hi>=100?null:[lo,hi];$("#mcF").style.left=lo+"%";$("#mcF").style.right=(100-hi)+"%";$("#mcV").textContent=BLD.mc?lo+" – "+hi:"любая";
-   const c=$("#bCnt");if(c&&S.gamesReady){const n=countFor(BLD);c.textContent=n;const bp=$("#bPut");if(bp&&!BLD.custom.trim())bp.disabled=n<3||!me()}if(fin){ml.blur();mh.blur();schedule()}};
+   const c=$("#bCnt");if(c&&S.gamesReady){const n=countFor(BLD);c.textContent=n;const bp=$("#bPut");if(bp&&!BLD.custom.trim())bp.disabled=n<3||!me()||!(me().owed>0)}if(fin){ml.blur();mh.blur();schedule()}};
   [ml,mh].forEach(el=>{el.oninput=()=>upd(false);el.onchange=()=>upd(true)})}
  const tk=$("#bTask");if(tk)tk.oninput=()=>BLD.task=tk.value;
  on("#bPut",async()=>{const b=$("#bPut");b.disabled=true;let ok;
