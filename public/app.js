@@ -684,14 +684,14 @@ function renderPlayers(){
  const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="dia ${p.phase==="play"?"on":""}"></span><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
  const join=!me()?`<div class="acts"><button class="btn" id="join"${S.canWrite&&!ended()?"":" disabled"}>Вступить в папсназ</button></div>`:"";
  const wp=wheelPanel();
- return `${wp?`<div class="parch" style="margin-bottom:14px">${wp}</div>`:""}<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch">${detail(S.sel)}</div></div>`;
+ return `${wp?`<div class="parch" style="margin-bottom:14px">${wp}</div>`:""}<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch pdet">${detail(S.sel)}</div></div>`;
 }
 function detail(id){
  const p=S.players[id];
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
  const rank=ranked().indexOf(id)+1;
- let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><img class="paw" src="img/paw.webp" alt=""><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
