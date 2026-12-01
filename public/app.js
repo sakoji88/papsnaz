@@ -539,7 +539,7 @@ function detail(id){
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
  const rank=ranked().indexOf(id)+1;
- let h=`<div class="hero"><div class="stage">${ava(id,"lg")}${mine?`<label class="upl">${S.av[id]?"Сменить спрайт":"Загрузить спрайт"}<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label>`:""}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
@@ -549,15 +549,15 @@ function detail(id){
  return h;
 }
 function ava(id,sz){const src=S.av&&S.av[id];return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
-async function uploadAvatar(file){
- if(!file||!S.canWrite)return;if(file.size>8e6)return toast("Файл слишком большой");
+async function uploadAvatar(file,target){
+ if(!file||!S.owner||!target)return;if(file.size>8e6)return toast("Файл слишком большой");
  const img=new Image();const url=URL.createObjectURL(file);img.src=url;await img.decode().catch(()=>{});
  const max=360;const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
  c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
  let data=c.toDataURL("image/webp",.85);if(!data.startsWith("data:image/webp"))data=c.toDataURL("image/png");
  if(data.length>190000)data=c.toDataURL("image/webp",.6);
  if(data.length>190000)return toast("Картинка всё ещё тяжёлая — попробуй поменьше");
- await S.db.collection("avatars").doc(S.me).set({img:data}).catch(err);S.av[S.me]=data;toast("Спрайт обновлён");schedule();
+ await S.db.collection("avatars").doc(target).set({img:data}).catch(err);S.av[target]=data;toast("Спрайт для "+nm(target)+" загружен");schedule();
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
@@ -658,6 +658,7 @@ function renderAdm(){
  <div class="grid3" style="margin-top:8px"><label class="fld">Лапки<input type="number" id="aPts" value="5"></label><label class="fld" style="grid-column:span 2">Причина<input type="text" id="aWhy" maxlength="80"></label></div>
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}">${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
+ <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Гринчева</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
  <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
 }
@@ -691,7 +692,8 @@ function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
  on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aDone",completeForm);
  on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
- const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0]);
+ const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
+ on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
  const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
  on("#mOk",()=>{const n=$("#mN").value.trim(),h=+$("#mH").value,y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, часы и год");UI.q="";pickGolden({n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1})});
  // мешок

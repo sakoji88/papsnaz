@@ -79,7 +79,7 @@ export async function handle(req, env, route) {
       const st = [], out = [];
       for (const o of ops) {
         if (!COLS.has(o.col) || !/^[\w.:@+~-]{1,120}$/.test(String(o.id))) return J({ error: "Плохой путь" }, 400);
-        if (o.col === "avatars" && o.id !== me.uid && !me.admin) return J({ error: "Можно менять только свой спрайт" }, 403);
+        if (o.col === "avatars" && !me.admin) return J({ error: "Спрайты выдаёт только судья" }, 403);
         if (o.col === "config" && !me.admin) return J({ error: "Настройки меняет только судья" }, 403);
         const ts = stamp();
         if (o.op === "set") {
