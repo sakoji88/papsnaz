@@ -167,7 +167,7 @@ dialog .parch{max-height:88vh;overflow:auto;padding:22px}
 .score{font-weight:700;color:var(--muted)}
 .score .v{font-size:40px;font-weight:800;color:var(--lac);line-height:1;margin-right:4px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
-.stats span{background:rgba(255,255,255,.55);border:1px solid #c9ab7a;border-radius:8px;padding:6px 4px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.stats span{background:rgba(255,255,255,.45);border:1px solid #c9ab7a;border-radius:8px;padding:6px 2px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:0;color:var(--muted)}
 .stats b{display:block;font-size:20px;color:var(--ink);letter-spacing:0}
 .cri{height:24px;width:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}.btn .cri{height:26px}
 .med{position:relative}.med img{position:absolute;inset:0}
@@ -249,6 +249,19 @@ dialog .parch::before{filter:none}
 #view{padding:0 0 6px}
 .shelf{background:none;box-shadow:none;padding:12px 0 0;border-radius:0;margin-bottom:calc(var(--bb) * -.3)}
 .parch::before{background:url(img/parchment.jpg) center/cover,#e9d6a8!important;box-shadow:inset 0 0 50px rgba(110,60,20,.4),0 6px 16px rgba(0,0,0,.5)!important}
+
+/* ===== v6: панель вкладок, задник, мягкий пергамент ===== */
+.board{padding:0 clamp(6px,1.2vw,16px)}
+.board::before{background:
+ radial-gradient(ellipse 80% 60% at 50% 40%,rgba(80,50,25,.25),transparent 70%),
+ repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 2px,transparent 2px 96px),
+ repeating-linear-gradient(0deg,rgba(255,210,150,.025) 0 1px,transparent 1px 5px),
+ linear-gradient(180deg,#2a1c12,#22170f 40%,#1b120b)!important;box-shadow:inset 0 14px 30px rgba(0,0,0,.65),inset 0 -10px 24px rgba(0,0,0,.5)!important}
+.beam{grid-template-columns:42px minmax(0,1fr) 42px!important;padding:2px 0 14px!important;margin-top:-2px!important}
+.tabs{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:0;padding:5px 26px;background:linear-gradient(180deg,#33241a,#140e0a);box-shadow:inset 0 0 0 1px #9b7740,inset 0 0 0 3px #140e0a,inset 0 0 0 4px rgba(155,119,64,.5),inset 0 0 18px rgba(214,170,85,.18),0 6px 14px rgba(0,0,0,.55);clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}
+.tabs a.on{background:linear-gradient(180deg,#5a3d22,#2a1b10);box-shadow:inset 0 0 0 1px #d6aa55,inset 0 0 14px rgba(214,170,85,.35)}
+.parch::before{border-radius:6px;box-shadow:inset 0 0 0 1px rgba(120,70,25,.35),inset 0 0 26px 6px rgba(120,62,18,.45),inset 0 0 70px rgba(110,60,20,.25),0 8px 22px rgba(0,0,0,.55)!important}
+.parch::after{inset:9px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -283,7 +296,7 @@ dialog .parch::before{filter:none}
 <canvas id="snow"></canvas>
 <div id="banners"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
- <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+ <filter id="rough" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".022 .03" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/><feGaussianBlur stdDeviation=".7"/></filter>
 </defs></svg>
 <div class="board" id="board">
  <div class="beam">
