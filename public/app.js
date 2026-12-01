@@ -586,7 +586,7 @@ function detail(id){
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
  const rank=ranked().indexOf(id)+1;
- let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname" style="font-size:${Math.max(20,Math.min(46,Math.floor(340/(Math.max(4,nm(id).length)*.78))))}px">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
@@ -727,6 +727,9 @@ async function judgeCracker(eff){
  if(k==="duel"){const a=await choose(e.n,"Кто победил в дуэли?",ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!a)return;const b=await choose(e.n,"Кто проиграл?",ids.filter(i=>i!==a).map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!b)return;addFeed({uid:a,pts:5,b,msg:"{a} побеждает {b} в снежной дуэли"});addFeed({uid:b,pts:-2,b:a,msg:"{a} проигрывает снежную дуэль {b}"});return}
 }
 
+function fitNames(){document.querySelectorAll(".pname").forEach(el=>{let s=46;el.style.fontSize=s+"px";while(s>14&&el.scrollWidth>el.clientWidth+1){s-=1;el.style.fontSize=s+"px"}})}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitNames());
+addEventListener("resize",()=>fitNames());
 /* ---------- обложки игр (Steam через наш сервер) ---------- */
 const COV={};
 function paintCover(el,c){const u=(c&&c.urls)||[];if(!u.length||el.querySelector(".covimg"))return;let i=0;const img=new Image();img.alt="";img.className="covimg";img.onload=()=>{if(!el.querySelector(".covimg"))el.append(img)};img.onerror=()=>{if(++i<u.length)img.src=u[i]};img.src=u[0]}
@@ -751,7 +754,7 @@ function render(){
  const keep=[...document.querySelectorAll("#view .side,#view .res")].map(e=>e.scrollTop);
  $("#view").innerHTML=html;
  document.querySelectorAll("#view .side,#view .res").forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
- bindView();processInbox();resolveNames();loadCovers();
+ bindView();fitNames();processInbox();resolveNames();loadCovers();
 }
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
