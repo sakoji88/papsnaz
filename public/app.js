@@ -136,9 +136,9 @@ function introGate(meInfo){return new Promise(res=>{
  const plate=$("#inPlate");
  const go=async(info)=>{AUD.start.play().catch(()=>{});playMusic();await burst();res(info)};
  if(meInfo||!S.httpLogin){plate.innerHTML=`<button class="startbtn" id="startBtn">Начать</button>${meInfo?`<div class="in-err" style="color:#f3d58f">Ты — ${esc(meInfo.name)}</div>`:""}`;$("#startBtn").onclick=()=>go(meInfo);return}
- plate.innerHTML=`<input type="text" id="lN" maxlength="24" placeholder="Ник" autocomplete="username"><input type="password" id="lP" placeholder="Пароль" autocomplete="current-password" style="font:16px 'Roboto Condensed';padding:9px 11px;border-radius:8px;border:1px solid #b8925a;background:#fffaf0;min-height:44px;width:100%;text-align:center"><button class="startbtn" id="startBtn">Начать</button><div class="in-err" id="lE">Новый ник — регистрация, существующий — вход</div>`;
+ plate.innerHTML=`<input type="text" id="lN" maxlength="24" placeholder="Ник" autocomplete="username"><div class="pwrap"><input type="password" id="lP" placeholder="Пароль" autocomplete="current-password" style="font:18px 'Roboto Condensed',Arial,sans-serif;color:#2a1a0e;letter-spacing:.15em;padding:9px 11px;border-radius:8px;border:1px solid #b8925a;background:#fffaf0;min-height:44px;width:100%;text-align:center"><button type="button" id="lEye" aria-label="Показать пароль"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button></div><button class="startbtn" id="startBtn">Начать</button><div class="in-err" id="lE">Новый ник — регистрация, существующий — вход</div>`;
  const login=async()=>{try{const r=await api("POST","login",{name:$("#lN").value,pass:$("#lP").value});lsSet(TOKEN_KEY,r.token);go(r)}catch(e){$("#lE").textContent=e.message}};
- $("#startBtn").onclick=login;$("#lP").onkeydown=e=>{if(e.key==="Enter")login()};
+ $("#startBtn").onclick=login;$("#lEye").onclick=()=>{const i=$("#lP");i.type=i.type==="password"?"text":"password"};$("#lP").onkeydown=e=>{if(e.key==="Enter")login()};
 })}
 async function bootHttp(){
  S.httpLogin=true;
@@ -671,7 +671,7 @@ function renderEffects(){
  const k=E[S.eff]?S.eff:"gift4";const e=E[k];
  const side=Object.keys(P.CAT_N).map(c=>`<div class="cat" style="color:${CATC[c]}">${P.CAT_N[c]}</div>${Object.keys(E).filter(x=>E[x].c===c).map(x=>`<button class="sec ${x===k?"on":""}" data-effk="${x}">${esc(E[x].n)}</button>`).join("")}`).join("");
  const tbl=e.tbl?`<table class="tbl">${e.tbl.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${r[1]>0?"+":""}${r[1]}</td></tr>`).join("")}</table>`:"";
- return `<div class="cols"><div class="parch side" style="max-height:75vh;overflow:auto">${side}</div><div class="parch" id="effDetail"><div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}</h2><p class="prose">${esc(e.d)}</p>${e.up?`<p class="prose"><b>Усиление «Бабушкиным рецептом»:</b> ${esc(e.up)}</p>`:""}${tbl}<p class="lab">${e.t?P.T_N[e.t]:""}${e.ph?" · "+P.PH_N[e.ph]:""}</p></div></div></div>`;
+ return `<div class="cols"><div class="parch side scrolly" style="max-height:75vh;overflow:auto">${side}</div><div class="parch" id="effDetail"><div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}</h2><p class="prose">${esc(e.d)}</p>${e.up?`<p class="prose"><b>Усиление «Бабушкиным рецептом»:</b> ${esc(e.up)}</p>`:""}${tbl}<p class="lab">${e.t?P.T_N[e.t]:""}${e.ph?" · "+P.PH_N[e.ph]:""}</p></div></div></div>`;
 }
 function ago(ts){const m=Math.round((now()-ts)/6e4);if(m<1)return"сейчас";if(m<60)return m+" мин";const h=Math.round(m/60);if(h<24)return h+" ч";return Math.round(h/24)+" д"}
 function renderFeed(){
