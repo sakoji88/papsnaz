@@ -9,7 +9,8 @@ async function init(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS docs(col TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,ts INTEGER NOT NULL,del INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(col,id))"),
     db.prepare("CREATE INDEX IF NOT EXISTS docs_ts ON docs(ts)"),
     db.prepare("CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE COLLATE NOCASE,salt TEXT,hash TEXT,token TEXT,admin INTEGER DEFAULT 0,created INTEGER)"),
-    db.prepare("CREATE TABLE IF NOT EXISTS locks(k TEXT PRIMARY KEY,holder TEXT,until INTEGER)")
+    db.prepare("CREATE TABLE IF NOT EXISTS locks(k TEXT PRIMARY KEY,holder TEXT,until INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS covers(k TEXT PRIMARY KEY,data TEXT,ts INTEGER)")
   ]);
   ready = true;
 }
@@ -24,6 +25,7 @@ function merge(a, b) {
   }
   return r;
 }
+const normName = s => String(s || "").toLowerCase().replace(/[^a-z0-9а-яё ]+/g, " ").replace(/\s+/g, " ").trim();
 let last = 0;
 const stamp = () => (last = Math.max(Date.now(), last + 1));
 
@@ -106,6 +108,28 @@ export async function handle(req, env, route) {
       const r = await db.prepare("INSERT INTO locks(k,holder,until) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET holder=excluded.holder,until=excluded.until WHERE locks.until<?")
         .bind(k, me.uid, now + Math.min(60000, Number(ttl) || 5000), now).run();
       return J({ acquired: r.meta.changes > 0 });
+    }
+
+    if (route === "cover" && m === "GET") {
+      const name = String(new URL(req.url).searchParams.get("name") || "").slice(0, 120);
+      const k = normName(name);
+      if (!k) return J({});
+      const c = await db.prepare("SELECT data,ts FROM covers WHERE k=?").bind(k).first();
+      if (c && (JSON.parse(c.data).appid || Date.now() - c.ts < 7 * 864e5)) return J(JSON.parse(c.data));
+      let out = {};
+      try {
+        const r = await fetch("https://store.steampowered.com/api/storesearch/?term=" + encodeURIComponent(name) + "&l=english&cc=US", { headers: { "user-agent": "Mozilla/5.0 papsnaz" } });
+        const j = await r.json();
+        const items = (j && j.items) || [];
+        const best = items.find(i => normName(i.name) === k) || items.find(i => normName(i.name).startsWith(k) || k.startsWith(normName(i.name))) || items[0];
+        if (best) {
+          const base = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/" + best.id + "/";
+          const old = "https://cdn.cloudflare.steamstatic.com/steam/apps/" + best.id + "/";
+          out = { appid: best.id, steam: best.name, urls: [base + "library_600x900.jpg", old + "library_600x900.jpg", base + "header.jpg", old + "header.jpg", best.tiny_image].filter(Boolean) };
+        }
+      } catch (e) { out = {}; }
+      await db.prepare("INSERT OR REPLACE INTO covers(k,data,ts) VALUES(?,?,?)").bind(k, JSON.stringify(out), Date.now()).run();
+      return J(out);
     }
 
     if (route === "reset" && m === "POST") {

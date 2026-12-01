@@ -609,7 +609,7 @@ async function uploadAvatar(file,target){
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
-  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0"><a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">Открыть на HLTB</a></p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
+  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0"><a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">Открыть на HLTB</a></p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
  if(p.phase==="card"&&p.card){const c=p.card;
   if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
   return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
@@ -727,6 +727,15 @@ async function judgeCracker(eff){
  if(k==="duel"){const a=await choose(e.n,"Кто победил в дуэли?",ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!a)return;const b=await choose(e.n,"Кто проиграл?",ids.filter(i=>i!==a).map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!b)return;addFeed({uid:a,pts:5,b,msg:"{a} побеждает {b} в снежной дуэли"});addFeed({uid:b,pts:-2,b:a,msg:"{a} проигрывает снежную дуэль {b}"});return}
 }
 
+/* ---------- обложки игр (Steam через наш сервер) ---------- */
+const COV={};
+function paintCover(el,c){const u=(c&&c.urls)||[];if(!u.length||el.querySelector(".covimg"))return;let i=0;const img=new Image();img.alt="";img.className="covimg";img.onload=()=>{if(!el.querySelector(".covimg"))el.append(img)};img.onerror=()=>{if(++i<u.length)img.src=u[i]};img.src=u[0]}
+function loadCovers(){
+ if(!S.http)return;
+ document.querySelectorAll("[data-cover]").forEach(el=>{const n=el.dataset.cover;if(!n)return;
+  if(COV[n]&&COV[n].then)return COV[n].then(c=>paintCover(el,c));if(COV[n])return paintCover(el,COV[n]);
+  COV[n]=api("GET","cover?name="+encodeURIComponent(n)).then(c=>{COV[n]=c;document.querySelectorAll("[data-cover]").forEach(e=>{if(e.dataset.cover===n)paintCover(e,c)});return c}).catch(()=>{COV[n]={};return {}})});
+}
 /* ---------- маршруты и события ---------- */
 const VIEWS=["uchastniki","meshok","pravila","effekty","lenta","masterskaya"];
 const view=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)&&(h!=="masterskaya"||S.owner)?h:"uchastniki"};
@@ -742,7 +751,7 @@ function render(){
  const keep=[...document.querySelectorAll("#view .side,#view .res")].map(e=>e.scrollTop);
  $("#view").innerHTML=html;
  document.querySelectorAll("#view .side,#view .res").forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
- bindView();processInbox();resolveNames();
+ bindView();processInbox();resolveNames();loadCovers();
 }
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
