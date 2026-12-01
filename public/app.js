@@ -694,6 +694,7 @@ function renderAdm(){
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
  <div class="divider"></div><h3>Участник</h3><select id="aP">${opt}</select>
  <div class="grid3" style="margin-top:8px"><label class="fld">Лапки<input type="number" id="aPts" value="5"></label><label class="fld" style="grid-column:span 2">Причина<input type="text" id="aWhy" maxlength="80"></label></div>
+ ${S.http?`<div class="acts"><input type="text" id="aNick" maxlength="24" placeholder="Новый ник" style="flex:1"><button class="btn sm gold" id="aNickOk">Сменить ник</button></div>`:""}
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}">${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
@@ -752,6 +753,7 @@ function bindView(){
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
  on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
+ on("#aNickOk",async()=>{const i=$("#aP").value,n=$("#aNick").value.trim();if(!i||!n)return toast("Выбери участника и впиши ник");try{const r=await api("POST","rename",{uid:i,name:n});S.names[i]=r.name;$("#aNick").value="";toast("Ник изменён: "+r.name+". Входить теперь под новым ником, пароль тот же");schedule()}catch(e){toast(e.message)}});
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
  on("#aEffOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"give",key:$("#aEff").value});addFeed({uid:i,msg:"Судья выдаёт {a} эффект «"+E[$("#aEff").value].n+"»"});toast("Отправлено")});
  on("#aCrOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"cracker",key:$("#aCr").value});toast("Отправлено")});

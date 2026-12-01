@@ -108,12 +108,17 @@ export async function handle(req, env, route) {
     }
 
     if (route === "rename" && m === "POST") {
-      const { name } = await req.json();
-      const n = String(name || "").trim();
+      const b = await req.json();
+      const target = b.uid ? String(b.uid) : me.uid;
+      if (target !== me.uid && !me.admin) return J({ error: "Менять чужие ники может только судья" }, 403);
+      const n = String(b.name || "").trim().replace(/\s+/g, " ");
       if (n.length < 2 || n.length > 24) return J({ error: "Ник от 2 до 24 символов" }, 400);
-      try { await db.prepare("UPDATE users SET name=? WHERE uid=?").bind(n, me.uid).run(); } catch (e) { return J({ error: "Ник занят" }, 409); }
-      await db.prepare("INSERT OR REPLACE INTO docs(col,id,data,ts,del) VALUES('users',?,?,?,0)").bind(me.uid, JSON.stringify({ name: n }), stamp()).run();
-      return J({ ok: true });
+      const ex = await db.prepare("SELECT uid FROM users WHERE name=?").bind(n).first();
+      if (ex && ex.uid !== target) return J({ error: "Такой ник уже занят" }, 409);
+      const r = await db.prepare("UPDATE users SET name=? WHERE uid=?").bind(n, target).run();
+      if (!r.meta.changes) return J({ error: "Нет такого участника" }, 404);
+      await db.prepare("INSERT OR REPLACE INTO docs(col,id,data,ts,del) VALUES('users',?,?,?,0)").bind(target, JSON.stringify({ name: n }), stamp()).run();
+      return J({ ok: true, name: n });
     }
     return J({ error: "Нет такого адреса" }, 404);
   } catch (e) {
