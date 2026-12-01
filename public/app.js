@@ -635,7 +635,7 @@ function renderEffects(){
  const k=E[S.eff]?S.eff:"gift4";const e=E[k];
  const side=Object.keys(P.CAT_N).map(c=>`<div class="cat" style="color:${CATC[c]}">${P.CAT_N[c]}</div>${Object.keys(E).filter(x=>E[x].c===c).map(x=>`<button class="sec ${x===k?"on":""}" data-effk="${x}">${esc(E[x].n)}</button>`).join("")}`).join("");
  const tbl=e.tbl?`<table class="tbl">${e.tbl.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${r[1]>0?"+":""}${r[1]}</td></tr>`).join("")}</table>`:"";
- return `<div class="cols"><div class="parch side" style="max-height:75vh;overflow:auto">${side}</div><div class="parch"><div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}</h2><p class="prose">${esc(e.d)}</p>${e.up?`<p class="prose"><b>Усиление «Бабушкиным рецептом»:</b> ${esc(e.up)}</p>`:""}${tbl}<p class="lab">${e.t?P.T_N[e.t]:""}${e.ph?" · "+P.PH_N[e.ph]:""}</p></div></div></div>`;
+ return `<div class="cols"><div class="parch side" style="max-height:75vh;overflow:auto">${side}</div><div class="parch" id="effDetail"><div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}</h2><p class="prose">${esc(e.d)}</p>${e.up?`<p class="prose"><b>Усиление «Бабушкиным рецептом»:</b> ${esc(e.up)}</p>`:""}${tbl}<p class="lab">${e.t?P.T_N[e.t]:""}${e.ph?" · "+P.PH_N[e.ph]:""}</p></div></div></div>`;
 }
 function ago(ts){const m=Math.round((now()-ts)/6e4);if(m<1)return"сейчас";if(m<60)return m+" мин";const h=Math.round(m/60);if(h<24)return h+" ч";return Math.round(h/24)+" д"}
 function renderFeed(){
@@ -686,7 +686,10 @@ function render(){
  if(!S.ready)return;
  const a=document.activeElement;if(a&&$("#view").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
  const html=v==="uchastniki"?renderPlayers():v==="meshok"?renderBag():v==="pravila"?renderRules():v==="effekty"?renderEffects():v==="lenta"?renderFeed():renderAdm();
- $("#view").innerHTML=html;bindView();processInbox();resolveNames();
+ const keep=[...document.querySelectorAll("#view .side,#view .res")].map(e=>e.scrollTop);
+ $("#view").innerHTML=html;
+ document.querySelectorAll("#view .side,#view .res").forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
+ bindView();processInbox();resolveNames();
 }
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
@@ -723,7 +726,7 @@ document.addEventListener("click",e=>{
  if(b=t.closest("[data-mini]"))return playMini(b.dataset.mini);
  if(b=t.closest("[data-pick]")){const g=G.find(x=>x.n===b.dataset.pick);if(g){UI.q="";pickGolden(gameObj(g))}return}
  if(b=t.closest("[data-rule]")){S.rule=b.dataset.rule;return render()}
- if(b=t.closest("[data-effk]")){S.eff=b.dataset.effk;return render()}
+ if(b=t.closest("[data-effk]")){S.eff=b.dataset.effk;render();if(innerWidth<=820){const d=document.querySelector("#effDetail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"})}return}
  if(b=t.closest("[data-mode]")){BLD.mode=b.dataset.mode;return render()}
  if(b=t.closest("[data-tag]")){const v=b.dataset.tag;BLD.tags=BLD.tags.includes(v)?BLD.tags.filter(x=>x!==v):[...BLD.tags,v].slice(0,3);return render()}
  if(b=t.closest("[data-k]")){BLD[b.dataset.k]=b.dataset.v===""?null:+b.dataset.v;return render()}
