@@ -31,7 +31,7 @@ const GLYPH={
  judge:'<path d="M16 46c4-4 4-10 4-16a12 12 0 0 1 24 0c0 6 0 12 4 16z" fill="#d6aa55"/><circle cx="32" cy="51" r="5" fill="#8a6420"/><path d="M24 14c2-6 14-6 16 0" stroke="#c0283a" stroke-width="5" fill="none"/>',
  glob:'<path d="M32 6l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z" fill="#7a3fb0"/><circle cx="32" cy="30" r="5" fill="#f3d58f"/>'
 };
-function med(k){const e=E[k];if(!e)return"";return `<span class="med" style="--c:${CATC[e.c]}"><svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg><img src="img/icons/${k}.png" alt="" onerror="this.remove()"></span>`}
+function med(k){const e=E[k];if(!e)return"";return `<span class="med" style="--c:${CATC[e.c]}"><svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg><img src="img/icons/${k}.webp" alt="" loading="lazy" onerror="this.remove()"></span>`}
 const IMGOK={};["cracker-n","cracker-g","cracker-v"].forEach(k=>{const i=new Image();i.onload=()=>{IMGOK[k]=1;schedule()};i.src="img/"+k+".png"});
 const CR={n:{n:"Обычные хлопушки",c:"#c0283a"},g:{n:"Подарочные хлопушки",c:"#d6aa55"},v:{n:"Чахликовы хлопушки",c:"#6b8f2a"}};
 function crIcon(t){const c=CR[t].c;if(IMGOK["cracker-"+t])return `<img class="cri" src="img/cracker-${t}.png" alt="">`;return `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 12l12 5v6L2 28z" fill="${c}"/><rect x="14" y="10" width="36" height="20" rx="4" fill="${c}"/><path d="M26 10v20M38 10v20" stroke="#fff6" stroke-width="3"/><path d="M62 12l-12 5v6l12 5z" fill="${c}"/></svg>`}
