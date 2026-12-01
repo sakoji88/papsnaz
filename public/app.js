@@ -398,7 +398,7 @@ function swapForm(){
  $("#swOk").onclick=async()=>{const n=N.value.trim(),h=hmRead("swT"),y=+Y.value;if(!n)return toast("Впиши название");if(!found&&(!(h>0)||!(y>1970)))return toast("Впиши время и год");
   if(norm(n)===norm(old.n))return toast("Это та же игра");
   const q=clone(me());if(!q||!q.game)return closeDlg();
-  const base=found?gameObj(found):{n,h,y,f:100,tags:[],dev:"",manual:1};
+  const base=found?gameObj(found):{n,h,y,f:100,m:0,tags:[],dev:"",manual:1};
   if(found&&h>0)base.h=h;
   q.game={...q.game,...base,n:base.n,at:now(),swapped:old.n};q.game.seen=[...(old.seen||[]),base.n];
   await savePlayer(q);addFeed({uid:S.me,msg:"{a} заменяет «"+old.n+"» на «"+base.n+"»"});closeDlg();toast("Игра заменена")};
