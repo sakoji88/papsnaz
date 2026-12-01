@@ -110,13 +110,18 @@ function loginForm(){return new Promise(res=>{
  $("#lOk").onclick=go;$("#lP").onkeydown=e=>{if(e.key==="Enter")go()};$("#lN").focus();
 })}
 /* ---------- интро, переход, звук ---------- */
-const AUD={music:new Audio("audio/music.mp3"),start:new Audio("audio/start.mp3")};
-AUD.music.loop=true;AUD.music.volume=.35;AUD.start.volume=.55;AUD.music.preload="auto";AUD.start.preload="auto";
-AUD.music.addEventListener("canplay",()=>{$("#musicBtn").hidden=false;syncMusicBtn()},{once:true});
+/* музыка: бесшовный цикл через Web Audio, стартует с первого клика/клавиши (браузеры не дают играть без них) */
+const MUS={ctx:null,buf:null,src:null,gain:null,on:false,vol:.35,
+ async load(){try{const r=await fetch("audio/music.mp3");if(!r.ok)return;const ab=await r.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;this.ctx=new AC();this.buf=await this.ctx.decodeAudioData(ab);this.gain=this.ctx.createGain();this.gain.gain.value=this.vol;this.gain.connect(this.ctx.destination);$("#musicBtn").hidden=false;syncMusicBtn();if(this.want)this.play()}catch(e){}},
+ play(){this.want=true;if(!this.ctx||!this.buf)return;if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});if(this.src)return;const s=this.ctx.createBufferSource();s.buffer=this.buf;s.loop=true;s.connect(this.gain);const t=this.ctx.currentTime;this.gain.gain.cancelScheduledValues(t);this.gain.gain.setValueAtTime(0,t);this.gain.gain.linearRampToValueAtTime(this.vol,t+2.5);s.start();this.src=s},
+ pause(){this.want=false;if(this.src){try{this.src.stop()}catch(e){}this.src.disconnect();this.src=null}}};
+const AUD={music:MUS,start:new Audio("audio/start.mp3")};
+AUD.start.volume=.55;AUD.start.preload="auto";MUS.load();
 const musicOn=()=>lsGet("papsnaz_music")!=="0";
 function syncMusicBtn(){$("#musicBtn").classList.toggle("off",!musicOn())}
-function playMusic(){if(musicOn())AUD.music.play().catch(()=>{})}
-$("#musicBtn").onclick=()=>{lsSet("papsnaz_music",musicOn()?"0":"1");syncMusicBtn();if(musicOn())playMusic();else AUD.music.pause()};
+function playMusic(){if(musicOn())MUS.play()}
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if(musicOn()&&!MUS.src)playMusic()},{capture:true}));
+$("#musicBtn").onclick=e=>{e.stopPropagation();lsSet("papsnaz_music",musicOn()?"0":"1");syncMusicBtn();if(musicOn())playMusic();else MUS.pause()};
 function burst(){return new Promise(res=>{
  const c=$("#burst"),intro=$("#intro");c.hidden=false;const x=c.getContext("2d");const dpr=devicePixelRatio||1;const W=c.width=innerWidth*dpr,H=c.height=innerHeight*dpr;
  if(matchMedia("(prefers-reduced-motion: reduce)").matches){c.hidden=true;intro.classList.add("gone");setTimeout(()=>{intro.hidden=true;res()},600);return}
