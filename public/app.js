@@ -190,7 +190,7 @@ function cfgPlain(){const c={...S.config};delete c.id;return c}
 
 /* ---------- игроки и эффекты ---------- */
 const me=()=>S.players[S.me];
-const nm=id=>S.names[id]||(id===S.me?"Ты":"Боец");
+const nm=id=>S.names[id]||(id==="elf-tester"?"Эльф-тестер":id===S.me?"Ты":"Боец");
 const pts=id=>S.feed.reduce((s,f)=>s+(f.uid===id&&typeof f.pts==="number"?f.pts:0),0);
 const ranked=()=>Object.keys(S.players).sort((a,b)=>pts(b)-pts(a));
 const ended=()=>S.config.end&&now()>new Date(S.config.end+"T23:59:59").getTime();
@@ -760,6 +760,7 @@ function renderAdm(){
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
+ <div class="divider"></div><h3>Тестовые открытки</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обычные открытки со случайными условиями от «Эльфа-тестера» — их может тянуть кто угодно, включая тебя. Полный сброс их удалит.</p><div class="acts" style="margin-top:0"><input type="number" id="aTestN" min="1" max="30" value="5" style="max-width:100px"><button class="btn sm" id="aTestOk">Накидать в мешок</button></div>
  ${S.http?`<div class="divider"></div><h3>Сброс для тестов</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обнуляет прогресс всех участников, ленту, лапки, хлопушки, эффекты и обычные открытки. Остаются: участники и их ники, спрайты, наказания, награды, настройки и все золотые открытки (вернутся в запас).</p><button class="btn ghost sm" id="aReset2">Полный сброс</button>`:""}
  <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
 }
@@ -828,6 +829,10 @@ function bindView(){
  on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  [["#aP","p"],["#aEff","e"],["#aCr","c"],["#aGl","g"]].forEach(([s,k])=>{const el=$(s);if(el){if(ADM[k]&&k!=="p"&&k!=="e")el.value=ADM[k];el.onchange=()=>{ADM[k]=el.value}}});
+ on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
+  for(let i=0;i<n;i++){let cond;for(let t=0;t<20;t++){cond={tags:Math.random()<.85?[rnd(genres)]:[],h:Math.random()<.6?Math.floor(Math.random()*5):null,y:Math.random()<.4?Math.floor(Math.random()*P.YEARS.length):null,f:Math.random()<.25?Math.floor(Math.random()*P.FAME.length):null,dev:null,custom:null};if(countFor(cond)>=3)break}
+   await S.db.collection("cards").add({author:"elf-tester",ts:now(),status:"bag",takenBy:null,golden:false,cond,note:"тестовая открытка"}).catch(err);made++}
+  toast("В мешке +"+made+" тестовых открыток")});
  on("#aReset2",async()=>{const ok=await choose("Полный сброс?","Весь прогресс, лента и обычные открытки будут удалены без возможности вернуть. Участники, спрайты, наказания и золотые открытки останутся.",[{v:1,html:"<b>Да, сбросить всё</b>"},{v:0,html:"Отмена"}]);if(!ok)return;try{const r=await api("POST","reset");toast("Сброшено. Участников: "+r.players);S.db.poll&&S.db.poll()}catch(e){toast(e.message)}});
  on("#aNickOk",async()=>{const i=$("#aP").value,n=$("#aNick").value.trim();if(!i||!n)return toast("Выбери участника и впиши ник");try{const r=await api("POST","rename",{uid:i,name:n});S.names[i]=r.name;$("#aNick").value="";toast("Ник изменён: "+r.name+". Входить теперь под новым ником, пароль тот же");schedule()}catch(e){toast(e.message)}});
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
