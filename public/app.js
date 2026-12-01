@@ -38,14 +38,14 @@ function crIcon(t){const c=CR[t].c;if(IMGOK["cracker-"+t])return `<img class="cr
 
 /* ---------- игры ---------- */
 async function loadGames(){
- try{const r=await fetch("games.json");const j=await r.json();TAGS=j.g;DEVS=j.d;TAGS.forEach((t,i)=>TIDX[t]=i);G=j.x.map(a=>({n:a[0],y:a[1],h:a[2],f:a[3],t:a[4],d:a[5]}));
+ try{const r=await fetch("games.json");const j=await r.json();TAGS=j.g;DEVS=j.d;TAGS.forEach((t,i)=>TIDX[t]=i);G=j.x.map(a=>({n:a[0],y:a[1],h:a[2],f:a[3],t:a[4],d:a[5],m:a[6]||0}));
   const cnt={};G.forEach(g=>{if(g.d>=0)cnt[g.d]=(cnt[g.d]||0)+1});DEVSET=Object.keys(cnt).filter(k=>cnt[k]>=2).map(k=>DEVS[k]).sort((a,b)=>a.localeCompare(b));
   S.gamesReady=true;schedule()}catch(e){console.log(e);toast("Не удалось загрузить базу игр")}
 }
 const tagNames=g=>(g.t||[]).map(i=>TAGS[i]).filter(Boolean);
 const tagRu=t=>P.TAG_RU[t]||t;
 const devName=g=>g.d>=0?DEVS[g.d]:(g.dev||"");
-function gameObj(g){return{n:g.n,y:g.y,h:g.h,f:g.f,tags:tagNames(g),dev:devName(g)}}
+function gameObj(g){return{n:g.n,y:g.y,h:g.h,f:g.f,m:g.m||0,tags:tagNames(g),dev:devName(g)}}
 function catOf(tags){for(let i=0;i<P.CATS.length;i++){const C=P.CATS[i];if(C.only){if(tags.some(t=>C.t.includes(t))&&!P.CATS.some((o,j)=>j!==i&&tags.some(t=>o.t.includes(t))))return i}else if(tags.some(t=>C.t.includes(t)))return i}return -1}
 
 /* ---------- хранилище ---------- */
@@ -265,7 +265,7 @@ function condRows(cond){
  r.push(["Теги",cond.tags&&cond.tags.length?cond.tags.map(tagRu).join(" + "):"любые"]);
  r.push(["Длительность",cond.h!=null?P.HOURS[cond.h][0]:"любая до 30 ч"]);
  r.push(["Годы",cond.y!=null?P.YEARS[cond.y][0]:"любые"]);
- r.push(["Известность",cond.f!=null&&P.FAME[cond.f]?P.FAME[cond.f][0]:"любая"]);
+ r.push(["Metacritic",Array.isArray(cond.mc)?cond.mc[0]+"–"+cond.mc[1]:"любой"]);
  if(cond.dev)r.push(["Студия",cond.dev]);
  if(cond.custom)r.unshift(["Свой жанр",cond.custom]);
  return r;
@@ -284,7 +284,7 @@ function buildFilter(cond){
  if(cond.tags&&cond.tags.length)F.tags=cond.tags.map(t=>TIDX[t]).filter(i=>i!=null);
  F.h=cond.h!=null?P.HOURS[cond.h].slice(1):[0,30];
  if(cond.y!=null)F.y=P.YEARS[cond.y].slice(1);
- if(cond.f!=null&&P.FAME[cond.f])F.f=P.FAME[cond.f].slice(1);
+ if(Array.isArray(cond.mc))F.mc=cond.mc;
  if(cond.dev){const i=DEVS.indexOf(cond.dev);if(i>=0)F.dev=i}
  return F;
 }
@@ -292,7 +292,7 @@ function match(g,F){
  if(F.tags&&!F.tags.every(i=>g.t.includes(i)))return false;
  if(F.h&&(g.h<F.h[0]||g.h>F.h[1]))return false;
  if(F.y&&(g.y<F.y[0]||g.y>F.y[1]))return false;
- if(F.f&&(g.f<F.f[0]||g.f>F.f[1]))return false;
+ if(F.mc&&(!g.m||g.m<F.mc[0]||g.m>F.mc[1]))return false;
  if(F.dev!=null&&g.d!==F.dev)return false;
  if(F.cat!=null&&catOf(tagNames(g))!==F.cat)return false;
  if(F.fx){for(const [k,v] of Object.entries(F.fx)){if(k==="y"&&(g.y<v[0]||g.y>v[1]))return false;if(k==="h"&&(g.h<v[0]||g.h>v[1]))return false}}
@@ -347,7 +347,7 @@ async function roll(reroll){
  let list,relaxed=[],chestHit=false;
  if(chest&&Math.random()<.3){chestHit=true;list=pool.filter(g=>g.h>=4&&g.h<=30)}
  else{list=pool.filter(g=>match(g,F));
-  for(const f of ["f","dev","y","h","tags","cat","fx"]){if(list.length)break;if(F[f]==null)continue;delete F[f];relaxed.push(f);list=pool.filter(g=>match(g,F))}}
+  for(const f of ["mc","dev","y","h","tags","cat","fx"]){if(list.length)break;if(F[f]==null)continue;delete F[f];relaxed.push(f);list=pool.filter(g=>match(g,F))}}
  if(!list.length)return toast("Даже Дед Мороз ничего не нашёл — напиши судье");
  const pick=rnd(list);
  const garl=p.game&&p.game.garland;
@@ -587,7 +587,7 @@ function sfRun(box,list,pick){return new Promise(done=>{
   const step=()=>{if(!box.isConnected)return done();const last=d>320;const g=last?pick:rnd(list);t.innerHTML=`<span>${esc(g.n)}</span>`;if(last){setTimeout(()=>{t.classList.remove("on");show()},380);return}d*=1.17;setTimeout(step,d)};step()},1200);
 })}
 function snowfall(list,pick,relaxed,chest){return new Promise(res=>{
- const RL={f:"известность",dev:"студию",y:"годы",h:"длительность",tags:"теги",cat:"категорию",fx:"условия эффектов"};
+ const RL={mc:"оценку Metacritic",f:"известность",dev:"студию",y:"годы",h:"длительность",tags:"теги",cat:"категорию",fx:"условия эффектов"};
  openDlg(`<h2>${chest?"Мешок с хламом!":"Снегопад"}</h2><p class="muted" id="sfInfo"></p><div id="sf"></div><div class="acts" style="justify-content:flex-end"><button class="btn ghost" id="sfRe" style="visibility:hidden">Перебросить</button><button class="btn" id="sfOk" style="visibility:hidden">Принять подарок</button></div>`);
  const info=(l)=>{$("#sfInfo").textContent="Подходящих игр: "+l.length+(relaxed.length?" · Дед Мороз ослабил: "+relaxed.map(r=>RL[r]).join(", "):"")};
  const vis=(el,on)=>{el.style.visibility=on?"visible":"hidden";el.disabled=!on};
@@ -727,7 +727,7 @@ async function uploadAvatar(file,target){
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
-  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`+(!g.movie&&p.card&&(p.card.cond||p.card.golden)?cardPeek(p.card,"Твоя открытка"):"")}
+  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.m?`<span class="tag">MC ${g.m}</span>`:""}${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`+(!g.movie&&p.card&&(p.card.cond||p.card.golden)?cardPeek(p.card,"Твоя открытка"):"")}
  if(p.phase==="card"&&p.card){const c=p.card;
   if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
   return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
@@ -767,7 +767,7 @@ function effPopup(id,who){
 }
 
 /* ---------- рендер: мешок ---------- */
-const BLD={mode:"n",tags:[],h:null,y:null,f:null,dev:"",note:"",task:"",custom:""};
+const BLD={mode:"n",tags:[],h:null,y:null,mc:null,dev:"",note:"",task:"",custom:""};
 function renderBag(){
  const bag=S.cards.filter(c=>c.status==="bag");const mine=bag.filter(c=>c.author===S.me);const p=me();
  const n=countFor(BLD);
@@ -778,11 +778,12 @@ function renderBag(){
   P.TAG_GROUPS.forEach(([g,ts])=>{b+=`<div class="lab" style="margin-top:10px">${g}</div><div class="chips">${ts.map(t=>`<button class="chip ${BLD.tags.includes(t)?"on":""}" data-tag="${esc(t)}"${!BLD.tags.includes(t)&&BLD.tags.length>=3?" disabled":""}>${esc(tagRu(t))}</button>`).join("")}</div>`});
   b+=`<div class="lab" style="margin-top:10px">Свой жанр или условие</div><input type="text" id="bCustom" maxlength="80" value="${esc(BLD.custom)}" placeholder="Метроидвания, соулслайк, игры про поезда…"><p class="muted" style="margin:4px 0 0;font-size:14px">Если заполнено — сайт не роллит сам: вытянувший роллит игру на PickAGame по всем условиям открытки и вписывает, что выпало.</p>`;
   const grp=(lab,key,arr)=>`<div class="lab" style="margin-top:10px">${lab}</div><div class="chips"><button class="chip ${BLD[key]==null?"on":""}" data-k="${key}" data-v="">Любая</button>${arr.map((a,i)=>`<button class="chip ${BLD[key]===i?"on":""}" data-k="${key}" data-v="${i}">${esc(a[0])}</button>`).join("")}</div>`;
-  b+=grp("Длительность по HLTB","h",P.HOURS)+grp("Годы выхода","y",P.YEARS)+grp("Известность","f",P.FAME);
+  b+=grp("Длительность по HLTB","h",P.HOURS)+grp("Годы выхода","y",P.YEARS);
+  {const lo=BLD.mc?BLD.mc[0]:0,hi=BLD.mc?BLD.mc[1]:100;b+=`<div class="lab" style="margin-top:10px">Оценка Metacritic</div><div class="mcr"><div class="mcr-v" id="mcV">${BLD.mc?lo+" – "+hi:"любая"}</div><div class="mcr-s"><div class="mcr-t"></div><div class="mcr-f" id="mcF" style="left:${lo}%;right:${100-hi}%"></div><input type="range" id="mcLo" min="0" max="100" step="1" value="${lo}" aria-label="Оценка от"><input type="range" id="mcHi" min="0" max="100" step="1" value="${hi}" aria-label="Оценка до"></div><div class="mcr-sc"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><p class="muted" style="margin:4px 0 0;font-size:13px">Если ползунок сдвинут, попадут только игры с оценкой критиков на Metacritic (она есть примерно у половины базы, у известных игр почти у всех).</p></div>`}
   b+=`<div class="lab" style="margin-top:10px">Студия (необязательно)</div><input type="text" id="bDev" list="devs" value="${esc(BLD.dev)}" placeholder="Например, Capcom"><datalist id="devs">${DEVSET.slice(0,4000).map(d=>`<option value="${esc(d)}">`).join("")}</datalist>`;
   b+=`<div class="lab" style="margin-top:10px">Пожелание (необязательно)</div><input type="text" id="bNote" maxlength="80" value="${esc(BLD.note)}" placeholder="С Новым годом, страдай">`;
   const cust=!!BLD.custom.trim();
-  b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p?" disabled":""}>Положить в мешок</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: ${S.gamesReady?n:"…"}</b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
+  b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p?" disabled":""}>Положить в мешок</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: <span id="bCnt">${S.gamesReady?n:"…"}</span></b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
  }else{
   b+=`<p class="muted">Золотые открытки кладёт только судья. Они лежат в отдельном запасе и выпадают с шансом ${Math.round(goldChance()*100)}%, гарантированно после ${PITY} обычных подряд или по «Золотому билету». Свободное задание — вытянувший сам выбирает игру. Даёт +5 лапок к прохождению.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
  }
@@ -895,10 +896,14 @@ function bindView(){
  const bc=$("#bCustom");if(bc){bc.oninput=()=>{BLD.custom=bc.value};bc.onblur=()=>schedule()}
  on("#bTagOk",()=>{const v=($("#bTag").value||"").trim().toLowerCase();if(!v)return;const t=TAGS.find(x=>x.toLowerCase()===v||tagRu(x).toLowerCase()===v||(tagRu(x)+" ("+x+")").toLowerCase()===v);if(!t)return toast("Такого тега нет в базе HLTB — выбери из подсказок");if(!BLD.tags.includes(t)&&BLD.tags.length<3)BLD.tags=[...BLD.tags,t];$("#bTag").value="";$("#bTag").blur();schedule()});
  const nt=$("#bNote");if(nt)nt.oninput=()=>BLD.note=nt.value;
+ const ml=$("#mcLo"),mh=$("#mcHi");if(ml&&mh){const upd=fin=>{let lo=+ml.value,hi=+mh.value;if(lo>hi){if(document.activeElement===ml){lo=hi;ml.value=lo}else{hi=lo;mh.value=hi}}
+   BLD.mc=lo<=0&&hi>=100?null:[lo,hi];$("#mcF").style.left=lo+"%";$("#mcF").style.right=(100-hi)+"%";$("#mcV").textContent=BLD.mc?lo+" – "+hi:"любая";
+   const c=$("#bCnt");if(c&&S.gamesReady){const n=countFor(BLD);c.textContent=n;const bp=$("#bPut");if(bp&&!BLD.custom.trim())bp.disabled=n<3||!me()}if(fin){ml.blur();mh.blur();schedule()}};
+  [ml,mh].forEach(el=>{el.oninput=()=>upd(false);el.onchange=()=>upd(true)})}
  const tk=$("#bTask");if(tk)tk.oninput=()=>BLD.task=tk.value;
  on("#bPut",async()=>{const b=$("#bPut");b.disabled=true;let ok;
   if(BLD.mode==="g"){const t=BLD.task.trim();if(t.length<3){b.disabled=false;return toast("Напиши задание")}ok=await putCard({golden:true,task:t.slice(0,200)});if(ok)BLD.task=""}
-  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,f:BLD.f,dev:BLD.dev||null,custom:BLD.custom.trim().slice(0,80)||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:"",custom:""})}}
+  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,mc:BLD.mc,dev:BLD.dev||null,custom:BLD.custom.trim().slice(0,80)||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:"",custom:""})}}
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
@@ -909,7 +914,7 @@ function bindView(){
   const v=await choose("Удалить «"+n+"»?","Его карточка, эффекты и хлопушки пропадут. Это не отменить.",[{v:1,html:"<b>Убрать из ивента</b><br><span class='muted'>аккаунт останется, сможет вступить заново</span>"},...(i!==S.me?[{v:2,html:"<b>Удалить вместе с аккаунтом</b><br><span class='muted'>ник освободится, войти по паролю будет нельзя</span>"}]:[]),{v:0,html:"Отмена"}]);
   if(!v)return;try{await api("POST","kick",{uid:i,account:v===2});delete S.players[i];if(S.sel===i)S.sel=null;addFeed({uid:S.me,msg:"Судья удалил из ивента: "+n});toast(n+" удалён");schedule()}catch(e){toast(e.message||"Не вышло")}});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
-  for(let i=0;i<n;i++){let cond;for(let t=0;t<20;t++){cond={tags:Math.random()<.85?[rnd(genres)]:[],h:Math.random()<.6?Math.floor(Math.random()*5):null,y:Math.random()<.4?Math.floor(Math.random()*P.YEARS.length):null,f:Math.random()<.25?Math.floor(Math.random()*P.FAME.length):null,dev:null,custom:null};if(countFor(cond)>=3)break}
+  for(let i=0;i<n;i++){let cond;for(let t=0;t<20;t++){cond={tags:Math.random()<.85?[rnd(genres)]:[],h:Math.random()<.6?Math.floor(Math.random()*5):null,y:Math.random()<.4?Math.floor(Math.random()*P.YEARS.length):null,mc:Math.random()<.3?[50+Math.floor(Math.random()*35),100]:null,dev:null,custom:null};if(countFor(cond)>=3)break}
    await S.db.collection("cards").add({author:"elf-tester",ts:now(),status:"bag",takenBy:null,golden:false,cond,note:"тестовая открытка"}).catch(err);made++}
   toast("В мешке +"+made+" тестовых открыток")});
  on("#aReset2",async()=>{const ok=await choose("Полный сброс?","Весь прогресс, лента и обычные открытки будут удалены без возможности вернуть. Участники, спрайты, наказания и золотые открытки останутся.",[{v:1,html:"<b>Да, сбросить всё</b>"},{v:0,html:"Отмена"}]);if(!ok)return;try{const r=await api("POST","reset");toast("Сброшено. Участников: "+r.players);S.db.poll&&S.db.poll()}catch(e){toast(e.message)}});
