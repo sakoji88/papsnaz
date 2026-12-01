@@ -1,6 +1,6 @@
 // Папсназ — API на Cloudflare Pages Functions + D1 (привязка DB)
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-const COLS = new Set(["players", "cards", "feed", "inbox", "config", "avatars"]);
+const COLS = new Set(["players", "cards", "feed", "inbox", "config", "avatars", "wheels", "wheelitems"]);
 let ready = false;
 
 async function init(db) {
@@ -138,7 +138,7 @@ export async function handle(req, env, route) {
       const fresh = j => JSON.stringify({ joined: j.joined || Date.now(), phase: "idle", owed: 2, card: null, game: null, eff: [], cr: { n: 0, g: 0, v: 0 }, mini: [], streak: 0, done: 0, drops: 0, played: [], vile: [], turnNeg: [], catsUsed: [], turnOrd: 0, sinceGold: 0 });
       const pl = await db.prepare("SELECT id,data FROM docs WHERE col='players' AND del=0").all();
       const st = [
-        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col IN ('feed','inbox') AND del=0").bind(ts),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col IN ('feed','inbox','wheels','wheelitems') AND del=0").bind(ts),
         db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='cards' AND del=0 AND COALESCE(json_extract(data,'$.golden'),0)=0").bind(ts),
         db.prepare("UPDATE docs SET data=json_set(data,'$.status','bag','$.takenBy',NULL),ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.golden')=1").bind(ts)
       ];

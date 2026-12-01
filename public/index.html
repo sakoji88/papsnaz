@@ -12,7 +12,7 @@
    PICTURE: ночная улица с огнями, доска-табло с пергаментными панелями
    COLOUR and TYPE: ночь #0a1226, лак #5c171c, золото #d6aa55, пергамент #efe2c4; Ruslan Display + Roboto Condensed
    LAYOUT: логотип, доска с вкладками, слева список, справа подробности */
-:root{color-scheme:dark;--night:#0a1226;--lac:#5c171c;--lac2:#3a0d11;--gold:#d6aa55;--gold2:#f3d58f;--parch:#efe2c4;--parch2:#e2d0a8;--ink:#2a1a0e;--muted:#7a6448;--pos:#2f8f4e;--neu:#3b6fb0;--neg:#a3262f;--vile:#5d8a1f;--judge:#b07a14;--glob:#7a3fb0}
+:root{color-scheme:dark;--night:#0a1226;--lac:#5c171c;--lac2:#3a0d11;--gold:#d6aa55;--gold2:#f3d58f;--parch:#efe2c4;--parch2:#e2d0a8;--ink:#2a1a0e;--muted:#5a4329;--pos:#2f8f4e;--neu:#3b6fb0;--neg:#a3262f;--vile:#5d8a1f;--judge:#b07a14;--glob:#7a3fb0}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}html{overflow-x:clip}
@@ -163,7 +163,7 @@ dialog .parch{max-height:88vh;overflow:auto;padding:22px}
 .ava.lg{position:relative;z-index:1;max-width:92%;max-height:240px;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.45))}
 .ava.lg.none{width:130px;height:130px;border-radius:50%;font-size:46px;background:radial-gradient(circle at 35% 30%,#fff,#efe2c4);box-shadow:0 0 0 4px var(--gold),0 10px 24px rgba(0,0,0,.4);margin-bottom:24px}
 .upl{position:absolute;z-index:2;top:8px;right:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;background:rgba(10,18,38,.75);color:var(--gold2);border:1px solid var(--gold);border-radius:6px;padding:6px 9px;cursor:pointer}
-.pname{font:400 clamp(30px,4.4vw,46px)/1 "Ruslan Display",serif!important;color:var(--lac)!important;letter-spacing:.02em!important;text-transform:none!important;margin:4px 0 6px!important}
+.pname{font-family:"Ruslan Display",serif!important;font-weight:400!important;font-size:46px;color:var(--lac)!important;letter-spacing:.02em!important;text-transform:none!important;margin:4px 0 6px!important}
 .score{font-weight:700;color:var(--muted)}
 .score .v{font-size:40px;font-weight:800;color:var(--lac);line-height:1;margin-right:4px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
@@ -302,6 +302,45 @@ dialog .parch::before{filter:none}
 .pname{overflow-wrap:normal!important;word-break:keep-all!important;hyphens:none;line-height:1.05!important;max-width:100%;overflow:hidden}
 @media(max-width:560px){.stage{max-width:260px;width:100%;justify-self:center}}
 .cover .covimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;z-index:1}
+
+/* ===== v9: хлопушка, эффекты, колесо ===== */
+.cr2{position:relative;height:230px;display:grid;place-items:center;cursor:pointer;margin:6px 0}
+.cr2 .h{position:absolute;width:min(300px,78%);top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 10px 16px rgba(0,0,0,.35));transition:transform .9s cubic-bezier(.2,.9,.25,1.1),opacity .9s .25s;animation:crbreath 1.6s ease-in-out infinite}
+.cr2 .h.l{clip-path:inset(0 50% 0 0)}.cr2 .h.r{clip-path:inset(0 0 0 50%)}
+@keyframes crbreath{0%,100%{transform:translate(-50%,-50%) rotate(-1.5deg) scale(1)}50%{transform:translate(-50%,-52%) rotate(1.5deg) scale(1.03)}}
+.cr2.pop .h{animation:none}
+.cr2.pop .h.l{transform:translate(calc(-50% - 120px),-46%) rotate(-18deg);opacity:0}
+.cr2.pop .h.r{transform:translate(calc(-50% + 120px),-46%) rotate(18deg);opacity:0}
+.cr2 .flash{position:absolute;inset:0;margin:auto;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(255,236,170,.8) 35%,transparent 70%);opacity:0;transform:scale(.3)}
+.cr2.pop .flash{animation:flash .9s ease-out forwards}
+@keyframes flash{0%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(3.2)}100%{opacity:0;transform:scale(5)}}
+.cr2 .rays{position:absolute;inset:0;margin:auto;width:260px;height:260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,220,140,.35) 0 8deg,transparent 8deg 22deg);mask:radial-gradient(circle,#000 20%,transparent 70%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);opacity:0;transition:opacity .6s .2s}
+.cr2.pop .rays{opacity:1;animation:spin 12s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cr2 .spark{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cr2 .hint{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:opacity .3s}
+.cr2.pop .hint{opacity:0}
+.cr2+.reveal{opacity:0;transform:translateY(14px) scale(.96);transition:opacity .5s .55s,transform .6s .55s cubic-bezier(.2,1.4,.4,1)}
+.cr2.pop+.reveal{opacity:1;transform:none}
+.cr2.pop~.reveal .med{animation:medpop .7s .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes medpop{from{transform:scale(.4) rotate(-20deg)}to{transform:none}}
+.medwrap{position:relative;display:grid;place-items:center;padding:6px}
+.medwrap::before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(circle,rgba(255,220,140,.55),transparent 65%);z-index:-1}
+/* эффекты в карточке */
+.effs{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))!important;gap:18px 10px!important;margin-top:14px!important}
+.ef{padding:16px 6px 6px!important;border-radius:10px!important;transition:transform .15s,background .15s}
+.ef:hover{transform:translateY(-3px);background:rgba(255,248,230,.35)!important}
+.ef::before{top:5px!important;left:8%!important;right:8%!important;height:2px!important;background:linear-gradient(90deg,transparent,var(--c) 22%,var(--c) 78%,transparent)!important}
+.ef::after{top:0!important;width:12px!important;height:12px!important;left:calc(50% - 6px)!important;background:var(--c)!important;box-shadow:0 0 0 2px #f1e4c4,0 0 0 3px var(--c),0 0 8px var(--c)!important}
+.ef .med{width:62px;height:62px;box-shadow:0 0 0 3px var(--c),0 0 0 5px #f1e4c4,0 0 0 6px rgba(120,80,30,.5),0 6px 14px rgba(0,0,0,.3),0 0 18px -4px var(--c)!important}
+.ef .med svg{width:38px;height:38px}
+.ef span:last-child{font-weight:700;font-size:13px;line-height:1.15;color:var(--ink);margin-top:2px}
+/* колесо */
+.wheelwrap{position:relative;width:min(420px,80vw);aspect-ratio:1;margin:8px auto}
+.wheelwrap canvas{width:100%;height:100%;filter:drop-shadow(0 10px 20px rgba(0,0,0,.4))}
+.wptr{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #f3d58f;filter:drop-shadow(0 3px 2px rgba(0,0,0,.5));z-index:2}
+.wheelbox .tag{background:rgba(255,255,255,.7)}
+.parch .muted,.parch .lab{color:#55402a}.parch .lab{opacity:1}.cond{background:rgba(255,250,238,.75)!important}.tag{background:rgba(255,250,238,.8)!important;color:#2a1a0e}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
