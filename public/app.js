@@ -226,12 +226,13 @@ function newPlayer(){return{joined:now(),phase:"idle",owed:2,card:null,game:null
 
 /* ---------- очки ---------- */
 function ladder(T){let s=0;for(let h=0;h<T;h++){const part=Math.min(1,T-h);s+=part*(h<5?3:h<10?4:h<15?5:6)}return s}
-const ageP=y=>y<2000?10:y<=2005?7:y<=2011?5:y<=2017?3:y<=2021?1:0;
-const fameP=f=>f<30?8:f<200?5:f<1000?2:0;
+/* бонусы — проценты от очков за время, чтобы короткие игры не перевешивали длинные */
+const ageK=y=>!y?0:y<2000?25:y<=2005?18:y<=2011?12:y<=2017?6:y<=2021?3:0;
+const fameK=f=>f<30?15:f<200?10:f<1000?5:0;
 function score(p,game,actual,final){
  if(game.movie)return{total:20,lines:[["Просмотр «"+game.n+"»",20]],notes:[]};
  const hl=game.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);
- const prm={time:Math.round(ladder(T)),age:ageP(game.y),fame:fameP(game.f)};
+ const tm=Math.round(ladder(T));const prm={time:tm,age:Math.round(tm*ageK(game.y)/100),fame:Math.round(tm*fameK(game.f)/100)};
  const L=[],notes=[];const PN={age:"возраст",fame:"известность"};
  const bon=[];if(game.garland)bon.push("garland");if(has(p,"glint"))bon.push("glint");if(has(p,"holiday"))bon.push("holiday");if(p.card&&p.card.golden)bon.push("golden");
  let off=null;if(has(p,"wind")&&bon.length){if(final){off=rnd(bon);notes.push("Северный ветер погасил: "+({garland:"гирлянду",glint:"глинтвейн",holiday:"личный праздник",golden:"золотую открытку"})[off])}else notes.push("Северный ветер погасит один бонус")}
@@ -239,7 +240,7 @@ function score(p,game,actual,final){
  if(on("glint")){const g=getE(p,"glint");const m=g.up?2.5:2;if(final){const k=rnd(["age","fame"]);prm[k]=Math.round(prm[k]*m);notes.push("Глинтвейн: "+PN[k]+" ×"+m)}else notes.push("Глинтвейн удвоит случайный параметр")}
  if(has(p,"olivie")){if(final){const k=rnd(["age","fame"]);prm[k]=0;notes.push("Переел оливье: "+PN[k]+" не считается")}else notes.push("Оливье обнулит случайный параметр")}
  if(has(p,"half")){prm.age=Math.floor(prm.age/2);prm.fame=Math.floor(prm.fame/2);notes.push("Полбатона: возраст и известность пополам")}
- L.push(["Время ("+(Math.round(T*10)/10)+" ч)",prm.time],["Возраст ("+game.y+")",prm.age],["Известность",prm.fame]);
+ L.push(["Время ("+fmtH(T)+")",prm.time],["Возраст ("+(game.y||"?")+", +"+ageK(game.y)+"%)",prm.age],["Известность (+"+fameK(game.f)+"%)",prm.fame]);
  let sum=prm.time+prm.age+prm.fame;
  const tx=takeAllCount(p,"ntax");if(tx){L.push(["Новогодний налог",-6*tx]);sum-=6*tx}
  let pct=0;const PL=[];
@@ -252,7 +253,7 @@ function score(p,game,actual,final){
   if(g.k==="oldies"&&game.y<2012){pct+=15;PL.push("стариковский беспредел +15%"+mark)}
   if(g.k==="youth"&&game.y>=2012){pct+=10;PL.push("молодёжный рейв +10%"+mark)}
   if(g.k==="fever"&&game.tags&&catOf(game.tags)===g.cat){pct+=10;PL.push("тематическая лихорадка +10%"+mark)}
-  if(g.k==="shorty"&&hl<8)shorty+=7;});
+  if(g.k==="shorty"&&hl<8){pct+=30;PL.push("эпидемия коротышей +30%"+mark)}});
  if(pct){const add=Math.round(sum*pct/100);L.push(["Проценты: "+PL.join(", "),add]);sum+=add}
  if(has(p,"ice")){if(actual!=null&&actual<hl-3){const v=Math.min(10,Math.round(sum*.2));L.push(["Скользкий лёд −20%",-v]);sum-=v}else if(actual==null)notes.push("Скользкий лёд, если пройдёшь сильно быстрее HLTB")}
  if(on("golden")){L.push(["Золотая открытка",5]);sum+=5}
@@ -294,6 +295,7 @@ function buildFilter(cond){
  return F;
 }
 function match(g,F){
+ if(g.h<1)return false;
  if(F.tags&&!F.tags.every(i=>g.t.includes(i)))return false;
  if(F.h&&(g.h<F.h[0]||g.h>F.h[1]))return false;
  if(F.y&&(g.y<F.y[0]||g.y>F.y[1]))return false;
@@ -417,7 +419,7 @@ async function complete(actual,rating,review){
  // хлопушки
  if(!g.movie){
   const hh=Math.min(actual,g.h);const ord=1+Math.min(3,Math.floor(g.h/10));
-  let gift=1+(hh>=15?1:0)+(hh>=25?1:0);if(globals().some(x=>x.k==="double"))gift*=2;
+  let gift=(g.h>=2?1:0)+(hh>=15?1:0)+(hh>=25?1:0);if(globals().some(x=>x.k==="double"))gift*=2;
   if(has(p,"lostgift")||has(p,"holebag")){gift=0;ann.push("Подарочная хлопушка потеряна")}
   p.streak=(p.streak||0)+1;const v=p.streak%3===0?1:0;
   p.cr={n:(p.cr.n||0)+ord,g:(p.cr.g||0)+gift,v:(p.cr.v||0)+v};p.turnOrd=ord;
