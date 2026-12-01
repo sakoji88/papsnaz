@@ -147,6 +147,28 @@ export async function handle(req, env, route) {
       return J({ ok: true, players: pl.results.length });
     }
 
+    if (route === "kick" && m === "POST") {
+      if (!me.admin) return J({ error: "Удалять участников может только судья" }, 403);
+      const b = await req.json();
+      const uid = String(b.uid || "");
+      if (!uid) return J({ error: "Кого удалять?" }, 400);
+      if (b.account && uid === me.uid) return J({ error: "Свой аккаунт судья удалить не может" }, 400);
+      const ts = stamp();
+      const st = [
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col IN ('players','avatars') AND id=? AND del=0").bind(ts, uid),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.author')=? AND json_extract(data,'$.status')='bag' AND COALESCE(json_extract(data,'$.golden'),0)=0").bind(ts, uid),
+        db.prepare("UPDATE docs SET data=json_set(data,'$.status','bag','$.takenBy',NULL),ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.takenBy')=? AND json_extract(data,'$.status')='taken'").bind(ts, uid),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='inbox' AND del=0 AND json_extract(data,'$.target')=?").bind(ts, uid),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='wheels' AND del=0 AND json_extract(data,'$.owner')=?").bind(ts, uid)
+      ];
+      if (b.account) {
+        st.push(db.prepare("DELETE FROM users WHERE uid=?").bind(uid));
+        st.push(db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='users' AND id=?").bind(ts, uid));
+      }
+      await db.batch(st);
+      return J({ ok: true });
+    }
+
     if (route === "rename" && m === "POST") {
       const b = await req.json();
       const target = b.uid ? String(b.uid) : me.uid;
