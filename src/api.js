@@ -80,6 +80,7 @@ export async function handle(req, env, route) {
       for (const o of ops) {
         if (!COLS.has(o.col) || !/^[\w.:@+~-]{1,120}$/.test(String(o.id))) return J({ error: "Плохой путь" }, 400);
         if (o.col === "avatars" && !me.admin) return J({ error: "Спрайты выдаёт только судья" }, 403);
+        if (o.col === "cards" && o.data && o.data.golden && o.op !== "delete" && !me.admin && o.op === "set") return J({ error: "Золотые открытки кладёт только судья" }, 403);
         if (o.col === "config" && !me.admin) return J({ error: "Настройки меняет только судья" }, 403);
         const ts = stamp();
         if (o.op === "set") {

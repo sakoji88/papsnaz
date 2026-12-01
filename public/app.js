@@ -300,14 +300,23 @@ async function takeCard(c){
  try{const l=await ref.acquire({holder:S.me,ttlMs:5000});if(!l.acquired)return false;const s=await ref.get();if(!s.exists||s.data().status!=="bag")return false;await ref.update({status:"taken",takenBy:S.me,takenAt:now()});return true}catch(e){return false}
 }
 function blockers(p){const b=[];const c=p.cr||{};if((c.n||0)+(c.g||0)+(c.v||0))b.push("открой все хлопушки");if((p.mini||[]).length)b.push("сыграй мини-игры");if(p.owed>0)b.push("положи открытку в мешок");return b}
+const PITY=3;
+const goldChance=()=>Math.max(0,Math.min(100,S.config.goldChance==null?10:+S.config.goldChance))/100;
 async function draw(){
  if(!guard())return;const p0=me();const bl=blockers(p0);if(bl.length)return toast("Сначала "+bl.join(", "));
- const bag=S.cards.filter(c=>c.status==="bag"&&c.author!==S.me).sort(()=>Math.random()-.5);
- if(!bag.length)return toast("В мешке нет чужих открыток — подожди, пока друзья подкинут");
- for(const c of bag){if(await takeCard(c)){
+ const mix=a=>a.sort(()=>Math.random()-.5);
+ const normal=mix(S.cards.filter(c=>c.status==="bag"&&c.author!==S.me&&!c.golden));
+ const golds=mix(S.cards.filter(c=>c.status==="bag"&&c.golden));
+ const ticket=has(p0,"goldticket"),pity=(p0.sinceGold||0)>=PITY;
+ let why=ticket?"по золотому билету":pity?"гарантированно после "+PITY+" открыток":"";
+ let gold=golds.length>0&&(ticket||pity||Math.random()<goldChance());
+ if(!gold&&!normal.length){if(golds.length){gold=true;why="мешок пуст"}else return toast("В мешке нет открыток — подожди, пока друзья подкинут")}
+ if((ticket||pity)&&!golds.length)toast("Золотых открыток в запасе нет — тянем обычную");
+ for(const c of (gold?golds:normal)){if(await takeCard(c)){
   const p=clone(me());p.card={id:c.id,author:c.author,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""};p.phase="card";p.turnNeg=[];p.turnOrd=0;
-  await savePlayer(p);addFeed({uid:S.me,b:c.author,msg:c.golden?"{a} вытягивает золотую открытку от {b}":"{a} вытягивает открытку от {b}"});return}}
- toast("Все открытки разобрали прямо из-под носа, попробуй ещё");
+  if(c.golden){p.sinceGold=0;if(ticket)take(p,"goldticket")}else p.sinceGold=(p.sinceGold||0)+1;
+  await savePlayer(p);addFeed({uid:S.me,b:c.author,msg:c.golden?"{a} вытягивает ЗОЛОТУЮ открытку"+(why?" ("+why+")":""):"{a} вытягивает открытку от {b}"});return}}
+ toast("Открытку перехватили прямо из-под носа, попробуй ещё");
 }
 async function roll(reroll){
  if(!guard()||!S.gamesReady)return;let p=clone(me());
@@ -348,7 +357,7 @@ async function complete(actual,rating,review){
  if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
   if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
  await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,hours:actual,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
- if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
+ if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
  if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
   else{await addFeed({uid:S.me,pts:-duel.amt,b:duel.lead,msg:"{a} проигрывает снежную дуэль {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:duel.amt,b:S.me,msg:"{a} удерживает лидерство в снежной дуэли против {b}"});ann.push("Снежная дуэль проиграна: −"+duel.amt)}}
@@ -614,7 +623,8 @@ function actionBlock(p){
   ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
   (p.mini||[]).forEach(k=>h+=`<button class="btn gold" data-mini="${k}">Сыграть: ${esc(E[k].n)}</button>`);
   if(p.owed>0)h+=`<a class="btn" href="#meshok">Положить открытку (${p.owed})</a>`;
-  else if(!(c.n||c.g||c.v)&&!(p.mini||[]).length)h+=`<button class="btn" id="aDraw">Тянуть открытку · в мешке ${S.cards.filter(x=>x.status==="bag"&&x.author!==S.me).length}</button>`;
+  else if(!(c.n||c.g||c.v)&&!(p.mini||[]).length)h+=`<button class="btn" id="aDraw">Тянуть открытку · в мешке ${S.cards.filter(x=>x.status==="bag"&&x.author!==S.me&&!x.golden).length}</button>`;
+  h+=`<span class="muted" style="font-size:14px">${has(p,"goldticket")?"Следующая открытка — золотая":"До гарантированной золотой: "+Math.max(0,PITY-(p.sinceGold||0))}</span>`;
  }
  h+=`</div>`;
  if(p.phase==="card"&&p.card&&isManual(p.card)){
@@ -641,7 +651,8 @@ const BLD={mode:"n",tags:[],h:null,y:null,f:null,dev:"",note:"",task:"",custom:"
 function renderBag(){
  const bag=S.cards.filter(c=>c.status==="bag");const mine=bag.filter(c=>c.author===S.me);const p=me();
  const n=countFor(BLD);
- let b=`<div class="head"><h2>Открытка в мешок</h2><div class="chips"><button class="chip ${BLD.mode==="n"?"on":""}" data-mode="n">Обычная</button><button class="chip ${BLD.mode==="g"?"on":""}" data-mode="g">Золотая</button></div></div>`;
+ if(!S.owner&&BLD.mode==="g")BLD.mode="n";
+ let b=`<div class="head"><h2>Открытка в мешок</h2>${S.owner?`<div class="chips"><button class="chip ${BLD.mode==="n"?"on":""}" data-mode="n">Обычная</button><button class="chip ${BLD.mode==="g"?"on":""}" data-mode="g">Золотая</button></div>`:""}</div>`;
  if(BLD.mode==="n"){
   b+=`<p class="muted">Сайт сам роллит игру по этим условиям. Тегов можно выбрать до трёх — у игры должны быть все.</p>`;
   P.TAG_GROUPS.forEach(([g,ts])=>{b+=`<div class="lab" style="margin-top:10px">${g}</div><div class="chips">${ts.map(t=>`<button class="chip ${BLD.tags.includes(t)?"on":""}" data-tag="${esc(t)}"${!BLD.tags.includes(t)&&BLD.tags.length>=3?" disabled":""}>${esc(tagRu(t))}</button>`).join("")}</div>`});
@@ -653,12 +664,12 @@ function renderBag(){
   const cust=!!BLD.custom.trim();
   b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p?" disabled":""}>Положить в мешок</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: ${S.gamesReady?n:"…"}</b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
  }else{
-  b+=`<p class="muted">Свободное задание — тот, кто вытянет, сам выберет игру под него. Можно вписать и конкретную игру. Золотая открытка даёт ×1,25 к лапкам.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
+  b+=`<p class="muted">Золотые открытки кладёт только судья. Они лежат в отдельном запасе и выпадают с шансом ${Math.round(goldChance()*100)}%, гарантированно после ${PITY} обычных подряд или по «Золотому билету». Свободное задание — вытянувший сам выбирает игру. Даёт ×1,25 к лапкам.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
  }
  if(!p)b+=`<p class="muted">Чтобы класть открытки, вступи в папсназ на вкладке «Участники».</p>`;
- const env=bag.map(c=>c.author===S.me?"":`<div class="env ${c.golden?"gold":""}"><span class="seal"></span></div>`).join("");
+ const env=bag.filter(c=>!c.golden).map(c=>c.author===S.me?"":`<div class="env"><span class="seal"></span></div>`).join("");
  const my=mine.map(c=>`<div class="hi"><div>${c.golden?`<b>Золотая:</b> ${esc(c.task)}`:condRows(c.cond).filter(r=>!/^люб/.test(r[1])).map(r=>esc(r[1])).join(" · ")||"без условий"}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Забрать</button></div>`).join("");
- return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,360px)"><div class="parch">${b}</div><div class="parch"><h3>Мешок Деда Мороза</h3><p class="muted">Открыток: ${bag.length}, из них золотых ${bag.filter(c=>c.golden).length}</p>${env?`<div class="bag">${env}</div>`:`<div class="empty">Чужих открыток нет</div>`}<div class="divider"></div><div class="lab">Твои открытки в мешке</div>${my?`<div class="hist">${my}</div>`:`<p class="muted">Нет</p>`}</div></div>`;
+ return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,360px)"><div class="parch">${b}</div><div class="parch"><h3>Мешок Деда Мороза</h3><p class="muted">Обычных открыток: ${bag.filter(c=>!c.golden).length} · золотых в запасе: ${bag.filter(c=>c.golden).length} · шанс золотой ${Math.round(goldChance()*100)}%</p>${env?`<div class="bag">${env}</div>`:`<div class="empty">Чужих открыток нет</div>`}<div class="divider"></div><div class="lab">Твои открытки в мешке</div>${my?`<div class="hist">${my}</div>`:`<p class="muted">Нет</p>`}</div></div>`;
 }
 
 /* ---------- рендер: правила, эффекты, лента, мастерская ---------- */
@@ -688,7 +699,7 @@ function renderAdm(){
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
- <div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить награды и дату</button></div></div>
+ <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
  <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
  <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
@@ -751,7 +762,7 @@ function bindView(){
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
- on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
+ on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  on("#aNickOk",async()=>{const i=$("#aP").value,n=$("#aNick").value.trim();if(!i||!n)return toast("Выбери участника и впиши ник");try{const r=await api("POST","rename",{uid:i,name:n});S.names[i]=r.name;$("#aNick").value="";toast("Ник изменён: "+r.name+". Входить теперь под новым ником, пароль тот же");schedule()}catch(e){toast(e.message)}});
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
