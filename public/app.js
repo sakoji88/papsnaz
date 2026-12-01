@@ -150,7 +150,7 @@ async function bootHttp(){
  const db=makeHttpDb();
  S.db=db;S.me=meInfo.uid;S.sel=meInfo.uid;S.owner=!!meInfo.admin;S.http=true;S.names[meInfo.uid]=meInfo.name;
  const nb=document.createElement("div");nb.className="banner red";nb.id="netBanner";nb.hidden=true;nb.textContent="Нет связи с сервером — пробуем снова…";$("#banners").append(nb);
- const out=$("#outBtn");out.hidden=false;out.onclick=()=>{lsSet(TOKEN_KEY,null);location.reload()};
+
  const sub=(col,fn)=>db.collection(col).onSnapshot(s=>{fn(s.docs.map(d=>({id:d.id,...d.data()})));S.ready=true;schedule()});
  sub("users",a=>a.forEach(u=>S.names[u.id]=u.name));
  sub("players",a=>{S.players={};a.forEach(p=>S.players[p.id]=p)});
