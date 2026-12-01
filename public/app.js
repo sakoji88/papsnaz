@@ -229,6 +229,7 @@ function ladder(T){let s=0;for(let h=0;h<T;h++){const part=Math.min(1,T-h);s+=pa
 /* бонусы — проценты от очков за время, чтобы короткие игры не перевешивали длинные */
 const ageK=y=>!y?0:y<2000?25:y<=2005?18:y<=2011?12:y<=2017?6:y<=2021?3:0;
 const fameK=f=>f<30?15:f<200?10:f<1000?5:0;
+const DROP=.35,DROP_PLAID=.15;/* доля максимума, которая теряется при дропе */
 const FIX=()=>Math.max(0,Math.min(30,S.config.fix==null?5:+S.config.fix));/* фикса за прохождение */
 const fixFor=(hl,F0)=>{const F=F0==null?FIX():F0;return hl>=1?F:Math.max(Math.min(2,F),Math.round(F*hl))};
 function score(p,game,actual,final){
@@ -433,10 +434,10 @@ async function complete(actual,rating,review){
 }
 async function dropGame(){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
- const mx=Math.max(0,maxOf(p,g));let rate=.5;const pl=getE(p,"plaid"),sl=getE(p,"slide");
- if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.2}else if(sl){take(p,"slide");rate=1}
+ const mx=Math.max(0,maxOf(p,g));let rate=DROP;const pl=getE(p,"plaid"),sl=getE(p,"slide");
+ if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:DROP_PLAID}else if(sl){take(p,"slide");rate=1}
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
- await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
+ await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,rr:rate,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
  p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
@@ -926,7 +927,7 @@ function render(){
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
  on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);on("#aSwap",swapForm);
- on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 50% от максимума ("+Math.round(mx*.5)+"), эффекты могут это изменить, и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
+ on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь "+Math.round(DROP*100)+"% от максимума ("+Math.round(mx*DROP)+"), эффекты могут это изменить, и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
  const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
  on("#avGOk",async()=>{const i=$("#aP").value,f=$("#avG").value;if(!i||!f)return;const src="img/avatars/"+f;await S.db.collection("avatars").doc(i).set({img:src}).catch(err);S.av[i]=src;toast("Аватарка для "+nm(i)+" стоит");schedule()});
  on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
@@ -962,16 +963,16 @@ function bindView(){
   /* версии формулы: 0 — плоские бонусы, 1 — проценты, 2 — проценты + фикса */
   const base=(g,actual,v,F)=>{const hl=g.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);const tm=Math.round(ladder(T));if(v===0)return tm+oldAge(g.y)+oldFame(g.f);const p=tm+Math.round(tm*ageK(g.y)/100)+Math.round(tm*fameK(g.f)/100);return v===1?p:p+fixFor(hl,F)};
   const ch=[],skip=[];
-  for(const f of S.feed){const pv=f.rc||0,pF=f.rcf==null?5:f.rcf,nF=FIX();if((pv>=FV&&pF===nF)||(f.kind!=="done"&&f.kind!=="drop")||typeof f.pts!=="number")continue;
+  for(const f of S.feed){const pv=f.rc||0,pF=f.rcf==null?5:f.rcf,nF=FIX();const pR=f.kind==="drop"?(f.rcr!=null?f.rcr:f.rr!=null?f.rr:.5):null;if((pv>=FV&&pF===nF&&(f.kind!=="drop"||pR===DROP||f.rr===DROP_PLAID||f.rr===0||f.rr===1))||(f.kind!=="done"&&f.kind!=="drop")||typeof f.pts!=="number")continue;
    let g=G.find(x=>norm(x.n)===norm(f.game));if(!g&&f.hltb>0)g={n:f.game,h:f.hltb,y:f.year||0,f:f.fame==null?100:f.fame};if(!g){skip.push(nm(f.uid)+": «"+f.game+"» ("+(f.pts>0?"+":"")+f.pts+")");continue}
    let np;if(f.kind==="done"){if(typeof f.hours!=="number"||!(f.hours>0)){skip.push(f.game);continue}np=f.pts+base(g,f.hours,FV,nF)-base(g,f.hours,pv,pF)}
-   else{const o=base(g,null,pv,pF),n=base(g,null,FV,nF);np=o?Math.round(f.pts*n/o):f.pts}
+   else{const o=base(g,null,pv,pF),n=base(g,null,FV,nF);const k=(pR===.5||pR===DROP)?DROP/pR:1;np=o?Math.round(f.pts*n/o*k):f.pts}
    ch.push({f,np})}
   if(!ch.length){if(skip.length)await choose("Пересчитывать нечего","Не пересчитываются (игры нет в базе, вписана вручную): "+skip.join("; ")+". Их можно поправить вручную через «Начислить/снять лапки».",[{v:1,html:"Понятно"}]);else toast("Нечего пересчитывать");return}
   const per={};ch.forEach(c=>{per[c.f.uid]=(per[c.f.uid]||0)+(c.np-c.f.pts)});
   const lines=Object.entries(per).map(([u,d])=>esc(nm(u))+": "+(d>0?"+":"")+d).join("<br>");
   const v=await choose("Пересчитать "+ch.length+" записей?",lines.replace(/<br>/g," · ")+(skip.length?" · Не пересчитаются (игры нет в базе, вписана вручную): "+skip.join("; ")+". Их можно поправить вручную через «Начислить/снять лапки».":""),[{v:1,html:"<b>Пересчитать</b>"},{v:0,html:"Отмена"}]);if(!v)return;
-  for(const c of ch)await S.db.collection("feed").doc(c.f.id).update({pts:c.np,rc:FV,rcf:FIX(),...(c.f.pts0==null?{pts0:c.f.pts}:{})}).catch(err);
+  for(const c of ch)await S.db.collection("feed").doc(c.f.id).update({pts:c.np,rc:FV,rcf:FIX(),...(c.f.kind==="drop"?{rcr:DROP}:{}),...(c.f.pts0==null?{pts0:c.f.pts}:{})}).catch(err);
   toast("Пересчитано: "+ch.length);schedule()});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
   for(let i=0;i<n;i++){let cond;for(let t=0;t<20;t++){cond={tags:Math.random()<.85?[rnd(genres)]:[],h:Math.random()<.6?Math.floor(Math.random()*5):null,y:Math.random()<.4?Math.floor(Math.random()*P.YEARS.length):null,mc:Math.random()<.3?[50+Math.floor(Math.random()*35),100]:null,dev:null,custom:null};if(countFor(cond)>=3)break}
