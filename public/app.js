@@ -19,7 +19,12 @@ const steamUrl=n=>{const c=COV[n];return c&&c.appid?"https://store.steampowered.
 const gLinks=n=>`<span class="glinks"><a href="${hltbUrl(n)}" target="_blank" rel="noopener">HLTB</a><i>·</i><a href="${steamUrl(n)}" data-steam="${esc(n)}" target="_blank" rel="noopener">Steam</a></span>`;
 const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m===1?a:m>1&&m<5?b:c};
 const mand=n=>n+" "+plural(n,"куриная лапка","куриные лапки","куриных лапок");
-const fmtH=h=>{const H=Math.floor(h),M=Math.round((h-H)*60);return H+"ч"+(M?" "+M+"м":"")};
+const fmtH=h=>{const t=Math.round((+h||0)*60),H=Math.floor(t/60),M=t%60;return H?H+"ч"+(M?" "+M+"м":""):M+"м"};
+/* поле времени: часы + минуты */
+const hmHTML=(id,h)=>{const t=h>0?Math.round(h*60):null;return `<span class="hm"><input type="number" id="${id}H" min="0" max="999" step="1" inputmode="numeric" placeholder="0"${t!=null?` value="${Math.floor(t/60)}"`:""}><i>ч</i><input type="number" id="${id}M" min="0" max="59" step="1" inputmode="numeric" placeholder="0"${t!=null?` value="${t%60}"`:""}><i>м</i></span>`};
+const hmRead=id=>{const H=Math.max(0,+(document.getElementById(id+"H")||{}).value||0),M=Math.max(0,+(document.getElementById(id+"M")||{}).value||0);return Math.round((H+M/60)*100)/100};
+const hmSet=(id,h)=>{const t=Math.round(h*60);document.getElementById(id+"H").value=Math.floor(t/60);document.getElementById(id+"M").value=t%60};
+const hmOn=(id,f)=>{["H","M"].forEach(s=>{const el=document.getElementById(id+s);if(el)el.oninput=f})};
 
 /* ---------- иконки ---------- */
 const CATC={pos:"var(--pos)",neu:"var(--neu)",neg:"var(--neg)",vile:"var(--vile)",judge:"var(--judge)",glob:"var(--glob)"};
@@ -382,17 +387,17 @@ function swapForm(){
  const p=me();if(!p||!p.game)return;const old=p.game;
  openDlg(`<h2>Заменить игру</h2><p class="muted">Сейчас: «${esc(old.n)}». Впиши игру, на которую меняешь, — например, другое издание, ремастер или то, чего нет в базе. Если такая игра есть в базе, часы и год подтянутся сами.</p>
  <div class="lab" style="margin-top:8px">Название</div><input type="text" id="swN" maxlength="120" placeholder="Название игры" autocomplete="off"><div id="swHint" class="muted" style="font-size:13px;min-height:1.2em;margin-top:4px"></div>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px"><div><div class="lab">Часов по HLTB</div><input type="number" id="swH" min="0.5" max="300" step="0.5" placeholder="12"></div><div><div class="lab">Год выхода</div><input type="number" id="swY" min="1970" max="2030" step="1" placeholder="2015"></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px"><div><div class="lab">Время по HLTB</div>${hmHTML("swT")}</div><div><div class="lab">Год выхода</div><input type="number" id="swY" min="1970" max="2030" step="1" placeholder="2015"></div></div>
  <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-close>Отмена</button><button class="btn" id="swOk">Заменить</button></div>`);
- const N=$("#swN"),H=$("#swH"),Y=$("#swY"),hint=$("#swHint");let found=null;
+ const N=$("#swN"),Y=$("#swY"),hint=$("#swHint");let found=null;
  N.oninput=()=>{const v=norm(N.value.trim());found=v?G.find(g=>norm(g.n)===v)||null:null;
-  if(found){H.value=Math.round(found.h*10)/10;Y.value=found.y;hint.textContent="Нашлась в базе: "+found.n+" · "+found.y+" · "+fmtH(found.h)}else hint.textContent=N.value.trim()?"В базе нет — впиши часы и год сам (смотри на HLTB)":""};
+  if(found){hmSet("swT",found.h);Y.value=found.y;hint.textContent="Нашлась в базе: "+found.n+" · "+found.y+" · "+fmtH(found.h)}else hint.textContent=N.value.trim()?"В базе нет — впиши время и год сам (смотри на HLTB)":""};
  N.focus();
- $("#swOk").onclick=async()=>{const n=N.value.trim(),h=+H.value,y=+Y.value;if(!n)return toast("Впиши название");if(!found&&(!(h>0)||!(y>1970)))return toast("Впиши часы и год");
+ $("#swOk").onclick=async()=>{const n=N.value.trim(),h=hmRead("swT"),y=+Y.value;if(!n)return toast("Впиши название");if(!found&&(!(h>0)||!(y>1970)))return toast("Впиши время и год");
   if(norm(n)===norm(old.n))return toast("Это та же игра");
   const q=clone(me());if(!q||!q.game)return closeDlg();
-  const base=found?gameObj(found):{n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1};
-  if(found&&h>0)base.h=Math.round(h*10)/10;
+  const base=found?gameObj(found):{n,h,y,f:100,tags:[],dev:"",manual:1};
+  if(found&&h>0)base.h=h;
   q.game={...q.game,...base,n:base.n,at:now(),swapped:old.n};q.game.seen=[...(old.seen||[]),base.n];
   await savePlayer(q);addFeed({uid:S.me,msg:"{a} заменяет «"+old.n+"» на «"+base.n+"»"});closeDlg();toast("Игра заменена")};
 }
@@ -670,11 +675,11 @@ function completeForm(){
  const p=me();const g=p.game;
  if(g.movie){openDlg(`<h2>Посмотрел «${esc(g.n)}»?</h2><p>+20 лапок.</p><div class="acts"><button class="btn" id="mOk">Да</button></div>`);$("#mOk").onclick=()=>{closeDlg();complete(0,0,"")};return}
  openDlg(`<h2>Прошёл «${esc(g.n)}»</h2><p class="muted">Сверь время на <a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">HowLongToBeat</a>. В базе — ${fmtH(g.h)}.</p>
- <div class="grid3"><label class="fld">Часов наиграно<input id="fA" type="number" min="0.1" step="0.1" inputmode="decimal"></label><label class="fld">Оценка<select id="fR">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option ${n===7?"selected":""}>${n}</option>`).join("")}</select></label><div class="fld">Будет примерно<b id="fPrev" style="font-size:22px;color:var(--lac)">—</b></div></div>
+ <div class="grid3"><label class="fld">Сколько наиграл${hmHTML("fA")}</label><label class="fld">Оценка<select id="fR">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option ${n===7?"selected":""}>${n}</option>`).join("")}</select></label><div class="fld">Будет примерно<b id="fPrev" style="font-size:22px;color:var(--lac)">—</b></div></div>
  <label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="fT" maxlength="300"></textarea></label>
  <div class="acts"><button class="btn" id="fOk">Засчитать</button><button class="btn ghost sm" data-close>Отмена</button></div>`);
- const pv=()=>{const a=+$("#fA").value;$("#fPrev").textContent=a>0?"+"+score(p,g,a,false).total:"—"};$("#fA").oninput=pv;
- $("#fOk").onclick=()=>{const a=Math.round(+$("#fA").value*10)/10;if(!(a>0))return toast("Впиши время");closeDlg();complete(a,+$("#fR").value,$("#fT").value)};
+ const pv=()=>{const a=hmRead("fA");$("#fPrev").textContent=a>0?"+"+score(p,g,a,false).total:"—"};hmOn("fA",pv);
+ $("#fOk").onclick=()=>{const a=hmRead("fA");if(!(a>0))return toast("Впиши время");closeDlg();complete(a,+$("#fR").value,$("#fT").value)};
 }
 
 /* ---------- рендер: участники ---------- */
@@ -769,7 +774,7 @@ function actionBlock(p){
  if(p.phase==="card"&&p.card&&isManual(p.card)){
   if(!p.card.golden)h+=`<div class="golden" style="margin-top:12px"><div class="lab">Ролл на PickAGame</div><p style="margin:4px 0">У открытки свой жанр — заролль игру на PickAGame по всем условиям выше${fxRows(p).length?" и с учётом эффектов":""}, потом найди её здесь или впиши руками.</p>${S.config.pickUrl?`<a class="btn gold sm" href="${esc(S.config.pickUrl)}" target="_blank" rel="noopener">Открыть PickAGame</a>`:""}</div>`;
   h+=`<div style="margin-top:12px"><label class="fld">Поиск игры в базе<input type="text" id="gS" value="${esc(UI.q)}" placeholder="Начни вводить название" autocomplete="off"></label><div class="res" id="gR">${searchHTML(UI.q)}</div>
-  <details style="margin-top:10px"${UI.manual?" open":""}><summary class="lab" style="cursor:pointer">Игры нет в базе</summary><div class="grid3" style="margin-top:8px"><label class="fld">Название<input type="text" id="mN" maxlength="80"></label><label class="fld">Часов по HLTB<input type="number" id="mH" step="0.1" min="0.5"></label><label class="fld">Год<input type="number" id="mY" min="1975" max="2027"></label></div><div class="acts"><button class="btn sm" id="mOk">Взять эту игру</button></div></details></div>`;
+  <details style="margin-top:10px"${UI.manual?" open":""}><summary class="lab" style="cursor:pointer">Игры нет в базе</summary><div class="grid3" style="margin-top:8px"><label class="fld">Название<input type="text" id="mN" maxlength="80"></label><label class="fld">Время по HLTB${hmHTML("mT")}</label><label class="fld">Год<input type="number" id="mY" min="1975" max="2027"></label></div><div class="acts"><button class="btn sm" id="mOk">Взять эту игру</button></div></details></div>`;
  }
  return h;
 }
@@ -911,7 +916,7 @@ function bindView(){
  on("#avGOk",async()=>{const i=$("#aP").value,f=$("#avG").value;if(!i||!f)return;const src="img/avatars/"+f;await S.db.collection("avatars").doc(i).set({img:src}).catch(err);S.av[i]=src;toast("Аватарка для "+nm(i)+" стоит");schedule()});
  on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
  const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
- on("#mOk",()=>{const n=$("#mN").value.trim(),h=+$("#mH").value,y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, часы и год");UI.q="";pickGolden({n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1})});
+ on("#mOk",()=>{const n=$("#mN").value.trim(),h=hmRead("mT"),y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, время и год");UI.q="";pickGolden({n,h,y,f:100,tags:[],dev:"",manual:1})});
  // мешок
  const dv=$("#bDev");if(dv){dv.onchange=()=>{BLD.dev=dv.value.trim();schedule()};dv.onblur=()=>{if(BLD.dev!==dv.value.trim()){BLD.dev=dv.value.trim();schedule()}}}
  const bc=$("#bCustom");if(bc){bc.oninput=()=>{BLD.custom=bc.value};bc.onblur=()=>schedule()}

@@ -477,6 +477,12 @@ video.ava{pointer-events:none}
 .mcr-s input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:24px;border-radius:50%;cursor:grab;background:radial-gradient(circle at 40% 35%,#fff6dc,#e0b65a 45%,#8a5f22);border:2px solid #5c171c;box-shadow:0 2px 5px rgba(0,0,0,.4)}
 .mcr-s input[type=range]::-moz-range-thumb{pointer-events:auto;width:22px;height:22px;border-radius:50%;cursor:grab;background:radial-gradient(circle at 40% 35%,#fff6dc,#e0b65a 45%,#8a5f22);border:2px solid #5c171c;box-shadow:0 2px 5px rgba(0,0,0,.4)}
 .mcr-sc{display:flex;justify-content:space-between;font-size:11px;color:#6a4f30;padding:0 4px}
+
+.hm{display:flex;align-items:center;gap:6px}
+.hm input{flex:1 1 0;width:auto;min-width:0;text-align:center;padding-left:4px;padding-right:4px}
+.hm i{flex:none}
+.grid3:has(.hm){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+.hm i{font-style:normal;font-weight:700;color:#6a4f30;font-size:14px}
 </style>
 </head>
 <body>
