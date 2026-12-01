@@ -14,6 +14,9 @@ function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math
 function coverStyle(n){const h=hash(n);const a=h%360;return `background:linear-gradient(150deg,hsl(${a} 45% 40%),hsl(${(a+50)%360} 55% 22%))`}
 function initials(n){return String(n).replace(/[^\p{L}\p{N} ]/gu,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
 const hltbUrl=n=>"https://howlongtobeat.com/?q="+encodeURIComponent(n);
+const COV={};
+const steamUrl=n=>{const c=COV[n];return c&&c.appid?"https://store.steampowered.com/app/"+c.appid+"/":"https://store.steampowered.com/search/?term="+encodeURIComponent(n)};
+const gLinks=n=>`<span class="glinks"><a href="${hltbUrl(n)}" target="_blank" rel="noopener">HLTB</a><i>·</i><a href="${steamUrl(n)}" data-steam="${esc(n)}" target="_blank" rel="noopener">Steam</a></span>`;
 const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m===1?a:m>1&&m<5?b:c};
 const mand=n=>n+" "+plural(n,"куриная лапка","куриные лапки","куриных лапок");
 const fmtH=h=>{const H=Math.floor(h),M=Math.round((h-H)*60);return H+"ч"+(M?" "+M+"м":"")};
@@ -565,7 +568,7 @@ function sfRun(box,list,pick){return new Promise(done=>{
  const W=box.clientWidth||520;
  [...list].sort(()=>Math.random()-.5).slice(0,22).forEach((g,i)=>{const z=Math.random();const f=document.createElement("div");f.className="gf";f.textContent=g.n;
   f.style.cssText=`--x:${Math.round(Math.random()*Math.max(40,W-160))}px;--fs:${(12+z*8).toFixed(1)}px;--bl:${((1-z)*1.6).toFixed(2)}px;--o:${(.45+z*.55).toFixed(2)};--bg:${(.05+z*.1).toFixed(2)};--d:${(4.4-z*1.7).toFixed(2)}s;--dl:${(i*.09).toFixed(2)}s;--sw:${(1.8+Math.random()*1.4).toFixed(2)}s;z-index:${1+Math.round(z*3)}`;box.append(f)});
- const show=()=>{box.classList.add("won");const w=document.createElement("div");w.className="wcard";w.innerHTML=`<div class="wcov" data-cover="${esc(pick.n)}"><span>❄</span></div><div class="wtx"><b>${esc(pick.n)}</b><small>${pick.y||"?"} · ${fmtH(pick.h)} по HLTB</small></div>`;box.append(w);loadCovers();requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("show")));if(!reduce)setTimeout(()=>{const cv=box.querySelector(".sp");if(cv)sparkle(cv,"g")},250);setTimeout(done,450)};
+ const show=()=>{box.classList.add("won");const w=document.createElement("div");w.className="wcard";w.innerHTML=`<div class="wcov" data-cover="${esc(pick.n)}"><span>❄</span></div><div class="wtx"><b>${esc(pick.n)}</b><small>${pick.y||"?"} · ${fmtH(pick.h)} по HLTB</small>${gLinks(pick.n)}</div>`;box.append(w);loadCovers();requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("show")));if(!reduce)setTimeout(()=>{const cv=box.querySelector(".sp");if(cv)sparkle(cv,"g")},250);setTimeout(done,450)};
  if(reduce)return show();
  setTimeout(()=>{if(!box.isConnected)return done();box.classList.add("focus");const t=box.querySelector(".tick");t.classList.add("on");let d=55;
   const step=()=>{if(!box.isConnected)return done();const last=d>320;const g=last?pick:rnd(list);t.innerHTML=`<span>${esc(g.n)}</span>`;if(last){setTimeout(()=>{t.classList.remove("on");show()},380);return}d*=1.17;setTimeout(step,d)};step()},1200);
@@ -710,7 +713,7 @@ async function uploadAvatar(file,target){
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
-  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0"><a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">Открыть на HLTB</a></p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
+  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
  if(p.phase==="card"&&p.card){const c=p.card;
   if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
   return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
@@ -834,8 +837,8 @@ function fitNames(){document.querySelectorAll(".pname").forEach(el=>{let s=46;el
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitNames());
 addEventListener("resize",()=>fitNames());
 /* ---------- обложки игр (Steam через наш сервер) ---------- */
-const COV={};
-function paintCover(el,c){const u=(c&&c.urls)||[];if(!u.length||el.querySelector(".covimg"))return;let i=0;const img=new Image();img.alt="";img.className="covimg";img.onload=()=>{if(!el.querySelector(".covimg"))el.append(img)};img.onerror=()=>{if(++i<u.length)img.src=u[i]};img.src=u[0]}
+
+function paintCover(el,c){const sn=el.dataset.cover;if(c&&c.appid&&sn)document.querySelectorAll("a[data-steam]").forEach(a=>{if(a.dataset.steam===sn)a.href=steamUrl(sn)});const u=(c&&c.urls)||[];if(!u.length||el.querySelector(".covimg"))return;let i=0;const img=new Image();img.alt="";img.className="covimg";img.onload=()=>{if(!el.querySelector(".covimg"))el.append(img)};img.onerror=()=>{if(++i<u.length)img.src=u[i]};img.src=u[0]}
 function loadCovers(){
  if(!S.http)return;
  document.querySelectorAll("[data-cover]").forEach(el=>{const n=el.dataset.cover;if(!n)return;
