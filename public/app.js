@@ -533,6 +533,7 @@ async function processInbox(){
   if(m.kind==="vile"&&E[m.key])await receiveVile(m.key,m.from);
   else if(m.kind==="give"&&E[m.key]){const r=await gain(m.key,m.from);toast("Судья выдал эффект «"+E[m.key].n+"»"+(r?": "+r:""))}
   else if(m.kind==="cracker"&&CR[m.key]){const p=clone(me());p.cr={...p.cr,[m.key]:(p.cr[m.key]||0)+1};await savePlayer(p);toast("Судья выдал хлопушку")}
+  else if(m.kind==="setgame"&&m.game&&m.game.n){const p=clone(me());const old=p.game;p.game={...m.game,at:now(),garland:old&&old.garland||0,seen:[m.game.n]};p.phase="play";await savePlayer(p);toast("Судья выдал тебе игру «"+m.game.n+"»")}
   else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую игру")}
  }}finally{proc=false}
 }
@@ -868,6 +869,8 @@ function renderAdm(){
  <div class="divider"></div><h3>Участник</h3><select id="aP">${opt}</select>
  <div class="grid3" style="margin-top:8px"><label class="fld">Лапки<input type="number" id="aPts" value="5"></label><label class="fld" style="grid-column:span 2">Причина<input type="text" id="aWhy" maxlength="80"></label></div>
  ${S.http?`<div class="acts"><input type="text" id="aNick" maxlength="24" placeholder="Новый ник" style="flex:1"><button class="btn sm gold" id="aNickOk">Сменить ник</button></div>`:""}
+ <div class="lab" style="margin-top:10px">Выдать игру</div><div class="acts" style="margin-top:4px"><input type="text" id="agN" maxlength="120" placeholder="Название игры" autocomplete="off" style="flex:1"></div><div id="agHint" class="muted" style="font-size:13px;min-height:1.2em;margin-top:2px"></div>
+ <div class="grid3" style="margin-top:4px"><label class="fld">Время по HLTB${hmHTML("agT")}</label><label class="fld">Год<input type="number" id="agY" min="1970" max="2030" placeholder="2015"></label><div style="display:flex;align-items:flex-end"><button class="btn sm gold" id="agOk" style="width:100%">Выдать игру</button></div></div>
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
@@ -983,6 +986,12 @@ function bindView(){
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
  on("#aEffOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"give",key:$("#aEff").value});addFeed({uid:i,msg:"Судья выдаёт {a} эффект «"+E[$("#aEff").value].n+"»"});toast("Отправлено")});
  on("#aCrOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"cracker",key:$("#aCr").value});toast("Отправлено")});
+ {const N=$("#agN");if(N){let found=null;N.oninput=()=>{const v=norm(N.value.trim());found=v&&S.gamesReady?G.find(g=>norm(g.n)===v)||null:null;
+   if(found){hmSet("agT",found.h);$("#agY").value=found.y;$("#agHint").textContent="Нашлась в базе: "+found.n+" · "+found.y+" · "+fmtH(found.h)}else $("#agHint").textContent=N.value.trim()?"В базе нет — впиши время и год":""};
+  on("#agOk",async()=>{const i=$("#aP").value,n=N.value.trim(),h=hmRead("agT"),y=+$("#agY").value;if(!i)return toast("Выбери участника");if(!n)return toast("Впиши название");if(!found&&(!(h>0)||!(y>1970)))return toast("Впиши время и год");
+   const game=found?gameObj(found):{n,h,y,f:100,m:0,tags:[],dev:"",manual:1};if(found&&h>0)game.h=h;
+   const pl=S.players[i];if(pl&&pl.game&&pl.phase==="play"){const ok=await choose("Заменить игру?","У "+nm(i)+" сейчас «"+pl.game.n+"». Выдать вместо неё «"+game.n+"»?",[{v:1,html:"<b>Да</b>"},{v:0,html:"Отмена"}]);if(!ok)return}
+   send({target:i,from:S.me,kind:"setgame",game});addFeed({uid:i,msg:"Судья выдаёт {a} игру «"+game.n+"»"});N.value="";$("#agHint").textContent="";toast("Отправлено — игра появится, когда "+nm(i)+" зайдёт на сайт")})}}
  on("#aReset",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"reset"});addFeed({uid:i,msg:"Судья снимает текущую игру {a} без штрафа"});toast("Отправлено")});
 }
 document.addEventListener("click",e=>{
