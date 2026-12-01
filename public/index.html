@@ -451,6 +451,9 @@ video.ava{pointer-events:none}
 .startbtn:active:not([disabled]){transform:translateY(1px) scale(.99)}
 .startbtn[disabled]{opacity:1;cursor:default;color:#cdb991;letter-spacing:.12em;font-size:20px}
 .startbtn[disabled]::after{filter:saturate(.35) brightness(.8)}
+
+#introSnow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#intro>*:not(#introSnow){position:relative;z-index:1}
 </style>
 </head>
 <body>
@@ -501,7 +504,7 @@ video.ava{pointer-events:none}
   <span class="pill" id="pCount">…</span>
  </div>
 </div>
-<div id="intro">
+<div id="intro"><canvas id="introSnow" aria-hidden="true"></canvas>
  <div class="in-logo">ПАПСНАЗ<small>Новогодний ивент · 2026/27</small></div>
  <div class="in-plate" id="inPlate"><button class="startbtn" id="startBtn" disabled>Загрузка…</button></div>
 </div>

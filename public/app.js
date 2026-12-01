@@ -947,4 +947,18 @@ let nreq=0;async function resolveNames(){
 })();
 render();loadGames();setInterval(()=>{if(S.ready)render()},60000);
 boot().catch(e=>{console.log(e);banner("Не удалось запустить страницу","red")});
+
+/* снег на экране входа */
+(function(){const cv=document.getElementById("introSnow"),intro=document.getElementById("intro");if(!cv||!intro)return;
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const x=cv.getContext("2d");let W,H,dpr;const fit=()=>{dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener("resize",fit);
+ const N=Math.round(Math.min(340,W*H/4500));
+ const mk=y=>{const z=Math.random();return{x:Math.random()*W,y:y==null?Math.random()*H:y,z,r:.6+z*2.8,s:.3+z*1.4,a:Math.random()*6.28,w:.004+Math.random()*.01,o:.35+z*.6}};
+ const F=Array.from({length:N},()=>mk());let wind=0,t0=performance.now();
+ const tick=now=>{if(!intro.isConnected||intro.classList.contains("gone")||intro.hidden||getComputedStyle(intro).display==="none"){x.clearRect(0,0,W,H);return}
+  const t=(now-t0)/1000;wind=Math.sin(t*.13)*.6+Math.sin(t*.37)*.25;x.clearRect(0,0,W,H);
+  for(const f of F){f.a+=f.w;f.y+=f.s;f.x+=Math.sin(f.a)*.45*f.z+wind*f.s*.8;if(f.y>H+6){Object.assign(f,mk(-6))}if(f.x>W+6)f.x=-6;else if(f.x<-6)f.x=W+6;
+   x.globalAlpha=f.o;x.fillStyle="#fff";if(f.r>2.4){x.shadowColor="rgba(255,255,255,.8)";x.shadowBlur=6}else x.shadowBlur=0;x.beginPath();x.arc(f.x,f.y,f.r,0,6.283);x.fill()}
+  x.globalAlpha=1;x.shadowBlur=0;requestAnimationFrame(tick)};
+ requestAnimationFrame(tick)})();
 }
