@@ -203,7 +203,7 @@ function score(p,game,actual,final){
  return{total:Math.round(sum),lines:L,notes};
 }
 function takeAllCount(p,k){return effs(p).filter(e=>e.k===k).length}
-const authorReward=r=>r>=10?8:r>=8?6:r>=6?4:r>=4?2:0;
+const authorReward=r=>r>=10?5:r>=9?4:r>=7?3:r>=5?1:0;
 function maxOf(p,g){return score(p,g,null,false).total}
 
 /* ---------- условия открыток ---------- */
