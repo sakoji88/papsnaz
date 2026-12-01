@@ -265,7 +265,7 @@ function condRows(cond){
  r.push(["Теги",cond.tags&&cond.tags.length?cond.tags.map(tagRu).join(" + "):"любые"]);
  r.push(["Длительность",cond.h!=null?P.HOURS[cond.h][0]:"любая до 30 ч"]);
  r.push(["Годы",cond.y!=null?P.YEARS[cond.y][0]:"любые"]);
- r.push(["Известность",cond.f!=null?P.FAME[cond.f][0]:"любая"]);
+ r.push(["Известность",cond.f!=null&&P.FAME[cond.f]?P.FAME[cond.f][0]:"любая"]);
  if(cond.dev)r.push(["Студия",cond.dev]);
  if(cond.custom)r.unshift(["Свой жанр",cond.custom]);
  return r;
@@ -284,7 +284,7 @@ function buildFilter(cond){
  if(cond.tags&&cond.tags.length)F.tags=cond.tags.map(t=>TIDX[t]).filter(i=>i!=null);
  F.h=cond.h!=null?P.HOURS[cond.h].slice(1):[0,30];
  if(cond.y!=null)F.y=P.YEARS[cond.y].slice(1);
- if(cond.f!=null)F.f=P.FAME[cond.f].slice(1);
+ if(cond.f!=null&&P.FAME[cond.f])F.f=P.FAME[cond.f].slice(1);
  if(cond.dev){const i=DEVS.indexOf(cond.dev);if(i>=0)F.dev=i}
  return F;
 }
