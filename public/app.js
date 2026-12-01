@@ -120,8 +120,8 @@ const AUD={music:MUS,start:new Audio("audio/start.mp3")};
 AUD.start.volume=.55;AUD.start.preload="auto";MUS.load();
 const musicOn=()=>lsGet("papsnaz_music")!=="0";
 function syncMusicBtn(){$("#musicBtn").classList.toggle("off",!musicOn())}
-function playMusic(){if(musicOn())MUS.play()}
-["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if(musicOn()&&!MUS.src)playMusic()},{capture:true}));
+function playMusic(){MUS.play()}
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if(!MUS.src)playMusic()},{capture:true}));
 $("#musicBtn").onclick=e=>{e.stopPropagation();lsSet("papsnaz_music",musicOn()?"0":"1");syncMusicBtn();if(musicOn())playMusic();else MUS.pause()};
 function burst(){return new Promise(res=>{
  const c=$("#burst"),intro=$("#intro");c.hidden=false;const x=c.getContext("2d");const dpr=devicePixelRatio||1;const W=c.width=innerWidth*dpr,H=c.height=innerHeight*dpr;
