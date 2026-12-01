@@ -412,7 +412,7 @@ async function complete(actual,rating,review){
  let duel=null;
  if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
   if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
- await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
+ await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
  if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
  if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
@@ -436,7 +436,7 @@ async function dropGame(){
  const mx=Math.max(0,maxOf(p,g));let rate=.5;const pl=getE(p,"plaid"),sl=getE(p,"slide");
  if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.2}else if(sl){take(p,"slide");rate=1}
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
- await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
+ await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
  p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
@@ -842,11 +842,22 @@ function renderFeed(){
  return `<div class="parch"><h2>Лента</h2>${f.length?`<div class="feed">${f.map(x=>{const t=esc(String(x.msg||"")).replace("{a}","<b>"+esc(nm(x.uid))+"</b>").replace("{b}","<b>"+esc(nm(x.b))+"</b>");const pp=typeof x.pts==="number"&&x.pts!==0?`<span class="p ${x.pts>0?"plus":"minus"}">${x.pts>0?"+":""}${x.pts}</span>`:"<span></span>";return `<div class="fe"><time>${ago(x.ts||0)}</time><div>${t}</div>${pp}</div>`}).join("")}</div>`:`<div class="empty">Тут будут прохождения, хлопушки и гадости</div>`}</div>`;
 }
 const ADM={pun:""};
+function logDlg(who){
+ const ids=[...new Set([...Object.keys(S.players),...S.feed.map(f=>f.uid).filter(Boolean)])];
+ const list=S.feed.filter(f=>!who||f.uid===who||f.b===who).slice(0,400);
+ const fmtT=t=>{const d=new Date(t||0);return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})};
+ const skipK=new Set(["id","ts","uid","b","msg","pts"]);
+ const det=f=>{const o={};for(const k in f)if(!skipK.has(k))o[k]=f[k];return Object.keys(o).length?`<details class="cpeek"><summary>Подробности</summary><div class="cpeek-b">${Array.isArray(f.lines)?`<table class="tbl">${f.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${l[1]>0?"+":""}${l[1]}</td></tr>`).join("")}</table>`:""}<pre class="logjson">${esc(JSON.stringify(o,null,1))}</pre></div></details>`:""};
+ openDlg(`<h2>Журнал</h2><div class="acts" style="margin-top:0"><select id="lgW"><option value="">Все участники</option>${ids.map(i=>`<option value="${esc(i)}"${i===who?" selected":""}>${esc(nm(i))}</option>`).join("")}</select><span class="muted">${list.length} записей${who?" · итого "+pts(who):""}</span></div>
+ <div class="loglist">${list.map(f=>{const t=esc(String(f.msg||"")).replace("{a}","<b>"+esc(nm(f.uid))+"</b>").replace("{b}","<b>"+esc(nm(f.b))+"</b>");return `<div class="logi"><div class="logh"><span class="muted">${fmtT(f.ts)}</span>${typeof f.pts==="number"&&f.pts?`<b class="${f.pts>0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</b>`:""}</div><div>${t}</div>${det(f)}</div>`}).join("")||`<p class="muted">Пусто</p>`}</div>`);
+ $("#lgW").onchange=e=>logDlg(e.target.value);
+}
 function renderAdm(){
  if(!S.owner)return"";
  const ids=Object.keys(S.players);const opt=ids.map(i=>`<option value="${esc(i)}"${ADM.p===i?" selected":""}>${esc(nm(i))}</option>`).join("");
  const bag=S.cards.filter(c=>c.status==="bag");const gl=globals();
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+ <div class="parch" style="grid-column:1/-1"><h3>Журнал</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Всё, что происходило в ивенте, с подробностями: кто, когда, сколько лапок и как посчитано. Выгрузку можно скинуть Claude для разбора.</p><div class="acts" style="margin-top:0"><button class="btn sm" id="aLog">Открыть журнал</button><button class="btn ghost sm" id="aDump">Скачать всё (JSON)</button></div></div>
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
  <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Фикса за прохождение</h3><input type="number" id="aFix" min="0" max="30" value="${FIX()}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">Столько лапок даёт любая пройденная игра сверху к очкам за время. Игры короче часа получают долю. После изменения нажми «Пересчитать лапки», чтобы старые прохождения тоже обновились.</p><div class="divider"></div><h3>Рероллов на открытку</h3><div class="acts" style="margin-top:0;align-items:center"><input type="number" id="aRR" min="0" max="9" value="${maxRR()<0?2:maxRR()}" style="max-width:100px"${maxRR()<0?" disabled":""}><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aRRinf"${maxRR()<0?" checked":""}> бесконечно</label></div><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Бесконечно — работает сразу у всех; число — со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
@@ -943,20 +954,23 @@ function bindView(){
  on("#aKick",async()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");const n=nm(i);
   const v=await choose("Удалить «"+n+"»?","Его карточка, эффекты и хлопушки пропадут. Это не отменить.",[{v:1,html:"<b>Убрать из ивента</b><br><span class='muted'>аккаунт останется, сможет вступить заново</span>"},...(i!==S.me?[{v:2,html:"<b>Удалить вместе с аккаунтом</b><br><span class='muted'>ник освободится, войти по паролю будет нельзя</span>"}]:[]),{v:0,html:"Отмена"}]);
   if(!v)return;try{await api("POST","kick",{uid:i,account:v===2});delete S.players[i];if(S.sel===i)S.sel=null;addFeed({uid:S.me,msg:"Судья удалил из ивента: "+n});toast(n+" удалён");schedule()}catch(e){toast(e.message||"Не вышло")}});
+ on("#aDump",()=>{const d={exported:new Date().toISOString(),config:S.config,names:S.names,players:S.players,feed:S.feed,cards:S.cards,wheels:S.wheels,wheelitems:S.witems,inbox:S.inbox};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:"application/json"}));a.download="papsnaz-dump-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".json";document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});
+ on("#aLog",()=>logDlg(""));
  on("#aRecalc",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");
   const oldAge=y=>y<2000?10:y<=2005?7:y<=2011?5:y<=2017?3:y<=2021?1:0,oldFame=f=>f<30?8:f<200?5:f<1000?2:0;const FV=2;
   /* версии формулы: 0 — плоские бонусы, 1 — проценты, 2 — проценты + фикса */
   const base=(g,actual,v,F)=>{const hl=g.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);const tm=Math.round(ladder(T));if(v===0)return tm+oldAge(g.y)+oldFame(g.f);const p=tm+Math.round(tm*ageK(g.y)/100)+Math.round(tm*fameK(g.f)/100);return v===1?p:p+fixFor(hl,F)};
   const ch=[],skip=[];
   for(const f of S.feed){const pv=f.rc||0,pF=f.rcf==null?5:f.rcf,nF=FIX();if((pv>=FV&&pF===nF)||(f.kind!=="done"&&f.kind!=="drop")||typeof f.pts!=="number")continue;
-   const g=G.find(x=>norm(x.n)===norm(f.game));if(!g){skip.push(f.game);continue}
+   let g=G.find(x=>norm(x.n)===norm(f.game));if(!g&&f.hltb>0)g={n:f.game,h:f.hltb,y:f.year||0,f:f.fame==null?100:f.fame};if(!g){skip.push(nm(f.uid)+": «"+f.game+"» ("+(f.pts>0?"+":"")+f.pts+")");continue}
    let np;if(f.kind==="done"){if(typeof f.hours!=="number"||!(f.hours>0)){skip.push(f.game);continue}np=f.pts+base(g,f.hours,FV,nF)-base(g,f.hours,pv,pF)}
    else{const o=base(g,null,pv,pF),n=base(g,null,FV,nF);np=o?Math.round(f.pts*n/o):f.pts}
    ch.push({f,np})}
-  if(!ch.length)return toast(skip.length?"Нечего пересчитывать (не нашлось в базе: "+skip.length+")":"Нечего пересчитывать");
+  if(!ch.length){if(skip.length)await choose("Пересчитывать нечего","Не пересчитываются (игры нет в базе, вписана вручную): "+skip.join("; ")+". Их можно поправить вручную через «Начислить/снять лапки».",[{v:1,html:"Понятно"}]);else toast("Нечего пересчитывать");return}
   const per={};ch.forEach(c=>{per[c.f.uid]=(per[c.f.uid]||0)+(c.np-c.f.pts)});
   const lines=Object.entries(per).map(([u,d])=>esc(nm(u))+": "+(d>0?"+":"")+d).join("<br>");
-  const v=await choose("Пересчитать "+ch.length+" записей?",lines.replace(/<br>/g," · ")+(skip.length?" · не нашлось в базе: "+skip.length+" (останутся как есть)":""),[{v:1,html:"<b>Пересчитать</b>"},{v:0,html:"Отмена"}]);if(!v)return;
+  const v=await choose("Пересчитать "+ch.length+" записей?",lines.replace(/<br>/g," · ")+(skip.length?" · Не пересчитаются (игры нет в базе, вписана вручную): "+skip.join("; ")+". Их можно поправить вручную через «Начислить/снять лапки».":""),[{v:1,html:"<b>Пересчитать</b>"},{v:0,html:"Отмена"}]);if(!v)return;
   for(const c of ch)await S.db.collection("feed").doc(c.f.id).update({pts:c.np,rc:FV,rcf:FIX(),...(c.f.pts0==null?{pts0:c.f.pts}:{})}).catch(err);
   toast("Пересчитано: "+ch.length);schedule()});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
