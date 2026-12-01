@@ -113,7 +113,7 @@ function loginForm(){return new Promise(res=>{
 /* музыка: бесшовный цикл через Web Audio, стартует с первого клика/клавиши (браузеры не дают играть без них) */
 const MUS={ctx:null,buf:null,src:null,gain:null,on:false,vol:.09,inMenu:true,
  async load(){try{const r=await fetch("audio/music.mp3");if(!r.ok)return;const ab=await r.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;this.ctx=new AC();this.buf=await this.ctx.decodeAudioData(ab);this.gain=this.ctx.createGain();this.gain.gain.value=this.vol;this.gain.connect(this.ctx.destination);if(this.want&&this.inMenu)this.play()}catch(e){}},
- play(){if(!this.inMenu)return;this.want=true;if(!this.ctx||!this.buf)return;if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});if(this.src)return;const s=this.ctx.createBufferSource();s.buffer=this.buf;s.loop=true;s.connect(this.gain);const t=this.ctx.currentTime;this.gain.gain.cancelScheduledValues(t);this.gain.gain.setValueAtTime(0,t);this.gain.gain.linearRampToValueAtTime(this.vol,t+6);s.start();this.src=s},
+ play(){if(!this.inMenu)return;this.want=true;if(!this.ctx||!this.buf)return;if(this.ctx.state==="suspended"&&!document.hidden)this.ctx.resume().catch(()=>{});if(this.src)return;const s=this.ctx.createBufferSource();s.buffer=this.buf;s.loop=true;s.connect(this.gain);const t=this.ctx.currentTime;this.gain.gain.cancelScheduledValues(t);this.gain.gain.setValueAtTime(0,t);this.gain.gain.linearRampToValueAtTime(this.vol,t+6);s.start();this.src=s},
  fadeOut(sec){this.inMenu=false;this.want=false;if(!this.src)return;const s=this.src,t=this.ctx.currentTime;this.gain.gain.cancelScheduledValues(t);this.gain.gain.setValueAtTime(this.gain.gain.value,t);this.gain.gain.linearRampToValueAtTime(0,t+sec);setTimeout(()=>{try{s.stop()}catch(e){}s.disconnect();if(this.src===s)this.src=null},sec*1000+100)},
  pause(){this.want=false;if(this.src){try{this.src.stop()}catch(e){}this.src.disconnect();this.src=null}}};
 const AUD={music:MUS,start:new Audio("audio/start.mp3")};
@@ -122,6 +122,9 @@ const musicOn=()=>lsGet("papsnaz_music")!=="0";
 function syncMusicBtn(){$("#musicBtn").classList.toggle("off",!musicOn())}
 function playMusic(){MUS.play()}
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if(!MUS.src)playMusic()},{capture:true}));
+document.addEventListener("visibilitychange",()=>{const c=MUS.ctx;if(!c)return;if(document.hidden){c.suspend().catch(()=>{});AUD.start.pause()}else if(MUS.src)c.resume().catch(()=>{})});
+addEventListener("blur",()=>{if(MUS.ctx)MUS.ctx.suspend().catch(()=>{})});
+addEventListener("focus",()=>{if(MUS.ctx&&MUS.src&&!document.hidden)MUS.ctx.resume().catch(()=>{})});
 $("#musicBtn").onclick=e=>{e.stopPropagation();lsSet("papsnaz_music",musicOn()?"0":"1");syncMusicBtn();if(musicOn())playMusic();else MUS.pause()};
 function burst(){return new Promise(res=>{
  const c=$("#burst"),intro=$("#intro");c.hidden=false;const x=c.getContext("2d");const dpr=devicePixelRatio||1;const W=c.width=innerWidth*dpr,H=c.height=innerHeight*dpr;
