@@ -291,6 +291,16 @@ dialog .parch::before{filter:none}
 .tabs{clip-path:none!important;box-shadow:none!important;background:none!important;border-style:solid!important;border-color:transparent!important;border-width:0 24px!important;border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a3322'/%3E%3Cstop offset='.45' stop-color='%232a1c12'/%3E%3Cstop offset='1' stop-color='%23140e0a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='22,1 98,1 119,24 98,47 22,47 1,24' fill='url(%23g)' stroke='%23c9973c' stroke-width='1.6'/%3E%3Cpolygon points='24,4.5 96,4.5 114,24 96,43.5 24,43.5 6,24' fill='none' stroke='%238a6a3a' stroke-width='1'/%3E%3Cpath d='M24 2.6H96' stroke='%23ffdc96' stroke-opacity='.35' stroke-width='1'/%3E%3C/svg%3E") 0 24 fill / 0 24px stretch!important;padding:7px 22px!important;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
 .tabs::before{left:4px!important}.tabs::after{right:4px!important}
 @media(max-width:1200px){.tabs{padding:6px 20px!important}}
+
+/* ===== v8: квадратные аватарки, ник влезает ===== */
+.hero{grid-template-columns:minmax(0,230px) minmax(0,1fr)!important;align-items:center!important}
+.stage{aspect-ratio:1/1;min-height:0!important;padding:0!important;justify-content:center!important;border-radius:12px;box-shadow:0 0 0 3px #c9973c,0 0 0 6px #2a1c12,0 0 0 7px #8a6a3a,0 10px 24px rgba(0,0,0,.45)!important}
+.stage::after{display:none}
+.stage img.ava.lg{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:12px;filter:none;z-index:1}
+.stage .ava.lg.none{margin:0}
+.ava.sm{border-radius:8px}
+.pname{overflow-wrap:anywhere;line-height:1.05!important;max-width:100%}
+@media(max-width:560px){.stage{max-width:260px;width:100%;justify-self:center}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>

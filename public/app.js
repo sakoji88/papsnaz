@@ -586,7 +586,7 @@ function detail(id){
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
  const rank=ranked().indexOf(id)+1;
- let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname" style="font-size:${Math.max(20,Math.min(46,Math.floor(340/(Math.max(4,nm(id).length)*.78))))}px">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
@@ -595,12 +595,13 @@ function detail(id){
  h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
 }
-function ava(id,sz){const src=S.av&&S.av[id];return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
+function ava(id,sz){const src=(AVS[norm(nm(id))]?"img/avatars/"+AVS[norm(nm(id))]:null)||(S.av&&S.av[id]);return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
+const AVS={};fetch("img/avatars/index.json").then(r=>r.ok?r.json():{}).then(m=>{for(const k in m)AVS[norm(k)]=m[k];schedule()}).catch(()=>{});
 async function uploadAvatar(file,target){
  if(!file||!S.owner||!target)return;if(file.size>8e6)return toast("Файл слишком большой");
  const img=new Image();const url=URL.createObjectURL(file);img.src=url;await img.decode().catch(()=>{});
- const max=360;const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
- c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ const side=Math.min(img.width,img.height),sx=(img.width-side)/2,sy=(img.height-side)/2,out=Math.min(420,side);const c=document.createElement("canvas");c.width=c.height=out;
+ c.getContext("2d").drawImage(img,sx,sy,side,side,0,0,out,out);URL.revokeObjectURL(url);
  let data=c.toDataURL("image/webp",.85);if(!data.startsWith("data:image/webp"))data=c.toDataURL("image/png");
  if(data.length>190000)data=c.toDataURL("image/webp",.6);
  if(data.length>190000)return toast("Картинка всё ещё тяжёлая — попробуй поменьше");
