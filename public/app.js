@@ -700,8 +700,9 @@ function detail(id){
  h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
 }
-function ava(id,sz){const src=(AVS[norm(nm(id))]?"img/avatars/"+AVS[norm(nm(id))]:null)||(S.av&&S.av[id]);return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
-const AVS={};fetch("img/avatars/index.json").then(r=>r.ok?r.json():{}).then(m=>{for(const k in m)AVS[norm(k)]=m[k];schedule()}).catch(()=>{});
+const isVid=s=>/\.(mp4|webm)$/i.test(s||"");
+function ava(id,sz){const src=(AVS[norm(nm(id))]?"img/avatars/"+AVS[norm(nm(id))]:null)||(S.av&&S.av[id]);if(src&&isVid(src))return `<video class="ava ${sz}" data-av="${esc(src)}" src="${esc(src)}" poster="${esc(src.replace(/\.(mp4|webm)$/i,".jpg"))}" autoplay muted loop playsinline disablepictureinpicture></video>`;return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
+const AVS={};let GAL=[];fetch("img/avatars/gallery.json").then(r=>r.ok?r.json():[]).then(g=>{GAL=Array.isArray(g)?g:[];schedule()}).catch(()=>{});fetch("img/avatars/index.json").then(r=>r.ok?r.json():{}).then(m=>{for(const k in m)AVS[norm(k)]=m[k];schedule()}).catch(()=>{});
 async function uploadAvatar(file,target){
  if(!file||!S.owner||!target)return;if(file.size>8e6)return toast("Файл слишком большой");
  const img=new Image();const url=URL.createObjectURL(file);img.src=url;await img.decode().catch(()=>{});
@@ -815,7 +816,7 @@ function renderAdm(){
  ${S.http?`<div class="acts"><input type="text" id="aNick" maxlength="24" placeholder="Новый ник" style="flex:1"><button class="btn sm gold" id="aNickOk">Сменить ник</button></div>`:""}
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
- <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
+ <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
  <div class="divider"></div><h3>Тестовые открытки</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обычные открытки со случайными условиями от «Эльфа-тестера» — их может тянуть кто угодно, включая тебя. Полный сброс их удалит.</p><div class="acts" style="margin-top:0"><input type="number" id="aTestN" min="1" max="30" value="5" style="max-width:100px"><button class="btn sm" id="aTestOk">Накидать в мешок</button></div>
  ${S.http?`<div class="divider"></div><h3>Сброс для тестов</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обнуляет прогресс всех участников, ленту, лапки, хлопушки, эффекты и обычные открытки. Остаются: участники и их ники, спрайты, наказания, награды, настройки и все золотые открытки (вернутся в запас).</p><button class="btn ghost sm" id="aReset2">Полный сброс</button>`:""}
@@ -859,7 +860,9 @@ function render(){
  const a=document.activeElement;if(a&&$("#view").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
  const html=v==="uchastniki"?renderPlayers():v==="meshok"?renderBag():v==="pravila"?renderRules():v==="effekty"?renderEffects():v==="lenta"?renderFeed():renderAdm();
  const keep=[...document.querySelectorAll("#view .side,#view .res")].map(e=>e.scrollTop);
+ const oldV={};document.querySelectorAll("#view video[data-av]").forEach(v=>{oldV[v.dataset.av+"|"+v.className]=v});
  $("#view").innerHTML=html;
+ document.querySelectorAll("#view video[data-av]").forEach(v=>{const k=v.dataset.av+"|"+v.className,o=oldV[k];if(o){delete oldV[k];v.replaceWith(o);o.play().catch(()=>{})}});
  document.querySelectorAll("#view .side,#view .res").forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
  bindView();fitNames();processInbox();resolveNames();loadCovers();
 }
@@ -868,6 +871,7 @@ function bindView(){
  on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);
  on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
  const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
+ on("#avGOk",async()=>{const i=$("#aP").value,f=$("#avG").value;if(!i||!f)return;const src="img/avatars/"+f;await S.db.collection("avatars").doc(i).set({img:src}).catch(err);S.av[i]=src;toast("Аватарка для "+nm(i)+" стоит");schedule()});
  on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
  const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
  on("#mOk",()=>{const n=$("#mN").value.trim(),h=+$("#mH").value,y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, часы и год");UI.q="";pickGolden({n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1})});
