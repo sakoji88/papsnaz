@@ -111,7 +111,7 @@ function loginForm(){return new Promise(res=>{
 })}
 /* ---------- интро, переход, звук ---------- */
 const AUD={music:new Audio("audio/music.mp3"),start:new Audio("audio/start.mp3")};
-AUD.music.loop=true;AUD.music.volume=.35;AUD.start.volume=.7;AUD.music.preload="auto";AUD.start.preload="auto";
+AUD.music.loop=true;AUD.music.volume=.35;AUD.start.volume=.55;AUD.music.preload="auto";AUD.start.preload="auto";
 AUD.music.addEventListener("canplay",()=>{$("#musicBtn").hidden=false;syncMusicBtn()},{once:true});
 const musicOn=()=>lsGet("papsnaz_music")!=="0";
 function syncMusicBtn(){$("#musicBtn").classList.toggle("off",!musicOn())}
