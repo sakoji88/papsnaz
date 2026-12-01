@@ -1,6 +1,6 @@
 // Папсназ — API на Cloudflare Pages Functions + D1 (привязка DB)
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-const COLS = new Set(["players", "cards", "feed", "inbox", "config"]);
+const COLS = new Set(["players", "cards", "feed", "inbox", "config", "avatars"]);
 let ready = false;
 
 async function init(db) {
@@ -79,6 +79,7 @@ export async function handle(req, env, route) {
       const st = [], out = [];
       for (const o of ops) {
         if (!COLS.has(o.col) || !/^[\w.:@+~-]{1,120}$/.test(String(o.id))) return J({ error: "Плохой путь" }, 400);
+        if (o.col === "avatars" && o.id !== me.uid && !me.admin) return J({ error: "Можно менять только свой спрайт" }, 403);
         if (o.col === "config" && !me.admin) return J({ error: "Настройки меняет только судья" }, 403);
         const ts = stamp();
         if (o.op === "set") {

@@ -1,6 +1,6 @@
 {
 const P=window.PZ,E=P.E,A=window.PZ_ASSETS||{icons:[]};
-const S={db:null,user:null,me:null,owner:false,canWrite:true,demo:false,players:{},cards:[],feed:[],inbox:[],config:{},names:{},ready:false,gamesReady:false,sel:null,rule:"cycle",eff:"gift4"};
+const S={av:{},db:null,user:null,me:null,owner:false,canWrite:true,demo:false,players:{},cards:[],feed:[],inbox:[],config:{},names:{},ready:false,gamesReady:false,sel:null,rule:"cycle",eff:"gift4"};
 let G=[],TAGS=[],DEVS=[],TIDX={},DEVSET=[];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -28,9 +28,10 @@ const GLYPH={
  judge:'<path d="M16 46c4-4 4-10 4-16a12 12 0 0 1 24 0c0 6 0 12 4 16z" fill="#d6aa55"/><circle cx="32" cy="51" r="5" fill="#8a6420"/><path d="M24 14c2-6 14-6 16 0" stroke="#c0283a" stroke-width="5" fill="none"/>',
  glob:'<path d="M32 6l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z" fill="#7a3fb0"/><circle cx="32" cy="30" r="5" fill="#f3d58f"/>'
 };
-function med(k){const e=E[k];if(!e)return"";const img=(A.icons||[]).includes(k)?`<img src="icons/${k}.png" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg>`;return `<span class="med" style="--c:${CATC[e.c]}">${img}</span>`}
+function med(k){const e=E[k];if(!e)return"";return `<span class="med" style="--c:${CATC[e.c]}"><svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg><img src="img/icons/${k}.png" alt="" onerror="this.remove()"></span>`}
+const IMGOK={};["cracker-n","cracker-g","cracker-v"].forEach(k=>{const i=new Image();i.onload=()=>{IMGOK[k]=1;schedule()};i.src="img/"+k+".png"});
 const CR={n:{n:"Обычные хлопушки",c:"#c0283a"},g:{n:"Подарочные хлопушки",c:"#d6aa55"},v:{n:"Гринчевы хлопушки",c:"#6b8f2a"}};
-function crIcon(t){const c=CR[t].c;return `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 12l12 5v6L2 28z" fill="${c}"/><rect x="14" y="10" width="36" height="20" rx="4" fill="${c}"/><path d="M26 10v20M38 10v20" stroke="#fff6" stroke-width="3"/><path d="M62 12l-12 5v6l12 5z" fill="${c}"/></svg>`}
+function crIcon(t){const c=CR[t].c;if(IMGOK["cracker-"+t])return `<img class="cri" src="img/cracker-${t}.png" alt="">`;return `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 12l12 5v6L2 28z" fill="${c}"/><rect x="14" y="10" width="36" height="20" rx="4" fill="${c}"/><path d="M26 10v20M38 10v20" stroke="#fff6" stroke-width="3"/><path d="M62 12l-12 5v6l12 5z" fill="${c}"/></svg>`}
 
 /* ---------- игры ---------- */
 async function loadGames(){
@@ -120,6 +121,7 @@ async function bootHttp(){
  sub("feed",a=>S.feed=a.sort((x,y)=>(y.ts||0)-(x.ts||0)));
  sub("inbox",a=>S.inbox=a);
  sub("config",a=>{S.config=a.find(x=>x.id==="main")||{}});
+ sub("avatars",a=>{S.av={};a.forEach(x=>S.av[x.id]=x.img)});
 }
 async function boot(){
  const hasApi=await fetch("/api/ping").then(r=>r.ok).catch(()=>false);
@@ -212,6 +214,7 @@ function condRows(cond){
  r.push(["Годы",cond.y!=null?P.YEARS[cond.y][0]:"любые"]);
  r.push(["Известность",cond.f!=null?P.FAME[cond.f][0]:"любая"]);
  if(cond.dev)r.push(["Студия",cond.dev]);
+ if(cond.custom)r.unshift(["Свой жанр",cond.custom]);
  return r;
 }
 function fxRows(p){
@@ -291,10 +294,12 @@ async function roll(reroll){
  p.game={...gameObj(pick),at:now(),garland:reroll?garl||0:(p.pendingGarland||0)};delete p.pendingGarland;p.phase="play";
  await savePlayer(p);addFeed({uid:S.me,msg:(chestHit?"Мешок с хламом! ":"")+"{a} получает игру «"+pick.n+"»"});
 }
-async function pickGolden(g){
+const isManual=c=>!!(c&&(c.golden||(c.cond&&c.cond.custom)));
+async function pickGolden(g){/*ручной выбор: золотая или свой жанр*/
  if(!guard())return;const p=clone(me());
+ if(p.card&&!p.card.golden)["theme","oldtales","disco","snowball","chest"].forEach(k=>takeAll(p,k));
  p.game={...g,at:now(),garland:p.pendingGarland||0};delete p.pendingGarland;p.phase="play";
- await savePlayer(p);addFeed({uid:S.me,msg:"{a} выбирает по золотой открытке «"+g.n+"»"});
+ await savePlayer(p);addFeed({uid:S.me,msg:"{a} "+(p.card&&p.card.golden?"выбирает по золотой открытке":"роллит на PickAGame")+" «"+g.n+"»"});
 }
 async function complete(actual,rating,review){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
@@ -498,7 +503,7 @@ function snowfall(list,pick,relaxed,chest){return new Promise(res=>{
  setTimeout(()=>{const w=document.createElement("div");w.className="winner";w.innerHTML=`${esc(pick.n)}<div style="font:500 15px 'Roboto Condensed';text-transform:none;margin-top:6px">${pick.y} · ${fmtH(pick.h)} по HLTB</div>`;box.append(w);requestAnimationFrame(()=>w.classList.add("show"));const ok=$("#sfOk");ok.hidden=false;ok.onclick=()=>{closeDlg();res()}},reduce?100:3300);
  dlg.addEventListener("cancel",()=>res(),{once:true});
 })}
-function crackerSVG(t){const c=CR[t].c;const conf=Array.from({length:24},()=>`<i class="conf" style="background:${rnd(["#c0283a","#d6aa55","#2f8f4e","#fff","#3b6fb0"])};--dx:${Math.round(Math.random()*340-170)}px;--dy:${Math.round(Math.random()*-180-20)}px"></i>`).join("");
+function crackerSVG(t){const c=CR[t].c;if(IMGOK["cracker-"+t]){const conf=Array.from({length:30},()=>`<i class="conf" style="background:${rnd(["#c0283a","#d6aa55","#2f8f4e","#fff","#3b6fb0"])};--dx:${Math.round(Math.random()*380-190)}px;--dy:${Math.round(Math.random()*-220-20)}px"></i>`).join("");return `<div class="cracker img" id="cr" role="button" tabindex="0" aria-label="Открыть хлопушку"><img src="img/cracker-${t}.png" alt="">${conf}</div>`}const conf=Array.from({length:24},()=>`<i class="conf" style="background:${rnd(["#c0283a","#d6aa55","#2f8f4e","#fff","#3b6fb0"])};--dx:${Math.round(Math.random()*340-170)}px;--dy:${Math.round(Math.random()*-180-20)}px"></i>`).join("");
  return `<div class="cracker" id="cr" role="button" tabindex="0" aria-label="Открыть хлопушку"><svg viewBox="0 0 240 90" width="260"><g class="l"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="80" height="40" rx="6" fill="${c}"/><path d="M60 25v40M80 25v40" stroke="#fff6" stroke-width="4"/></g><g class="r"><rect x="120" y="25" width="80" height="40" rx="6" fill="${c}"/><path d="M160 25v40M180 25v40" stroke="#fff6" stroke-width="4"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></g></svg>${conf}</div>`}
 function crackerDlg(t,k,special,vile,msg){
  const body=special?`<div class="bigef"><span class="kind" style="--c:var(--judge)">Судейские эльфы</span><h2>${esc(special[0])}</h2><p>${esc(special[1])}</p></div>`:
@@ -525,7 +530,7 @@ function completeForm(){
 function statusOf(p){if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
 function renderPlayers(){
  const ids=ranked();if(!S.selManual&&S.players[S.me])S.sel=S.me;if(!S.players[S.sel])S.sel=S.players[S.me]?S.me:ids[0]||S.me;
- const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="rk">${n+1}</span><span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
+ const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
  const join=!me()?`<div class="acts"><button class="btn" id="join"${S.canWrite&&!ended()?"":" disabled"}>Вступить в папсназ</button></div>`:"";
  return `<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch">${detail(S.sel)}</div></div>`;
 }
@@ -533,8 +538,8 @@ function detail(id){
  const p=S.players[id];
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
- let h=`<div class="head"><h2>${esc(nm(id))}</h2><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}<span title="Гадостей за сутки">гадости ${vileCount(p)}/${vileLimit(p)}</span></div></div>`;
- h+=`<div class="muted">${mand(v)} · пройдено ${p.done||0} · дропов ${p.drops||0} · серия без дропов ${p.streak||0}</div><div class="divider"></div>`;
+ const rank=ranked().indexOf(id)+1;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}${mine?`<label class="upl">${S.av[id]?"Сменить спрайт":"Загрузить спрайт"}<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label>`:""}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
@@ -542,6 +547,17 @@ function detail(id){
  const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
  h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
+}
+function ava(id,sz){const src=S.av&&S.av[id];return src?`<img class="ava ${sz}" src="${esc(src)}" alt="">`:`<span class="ava ${sz} none">${esc(initials(nm(id)))}</span>`}
+async function uploadAvatar(file){
+ if(!file||!S.canWrite)return;if(file.size>8e6)return toast("Файл слишком большой");
+ const img=new Image();const url=URL.createObjectURL(file);img.src=url;await img.decode().catch(()=>{});
+ const max=360;const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ let data=c.toDataURL("image/webp",.85);if(!data.startsWith("data:image/webp"))data=c.toDataURL("image/png");
+ if(data.length>190000)data=c.toDataURL("image/webp",.6);
+ if(data.length>190000)return toast("Картинка всё ещё тяжёлая — попробуй поменьше");
+ await S.db.collection("avatars").doc(S.me).set({img:data}).catch(err);S.av[S.me]=data;toast("Спрайт обновлён");schedule();
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
@@ -555,7 +571,7 @@ const UI={q:"",manual:false};
 function actionBlock(p){
  const c=p.cr||{};let h=`<div class="acts">`;
  if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}`;
- if(p.phase==="card"&&p.card&&!p.card.golden)h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
+ if(p.phase==="card"&&p.card&&!p.card.golden&&!isManual(p.card))h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
  if(p.phase==="idle"){
   ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
   (p.mini||[]).forEach(k=>h+=`<button class="btn gold" data-mini="${k}">Сыграть: ${esc(E[k].n)}</button>`);
@@ -563,7 +579,8 @@ function actionBlock(p){
   else if(!(c.n||c.g||c.v)&&!(p.mini||[]).length)h+=`<button class="btn" id="aDraw">Тянуть открытку · в мешке ${S.cards.filter(x=>x.status==="bag"&&x.author!==S.me).length}</button>`;
  }
  h+=`</div>`;
- if(p.phase==="card"&&p.card&&p.card.golden){
+ if(p.phase==="card"&&p.card&&isManual(p.card)){
+  if(!p.card.golden)h+=`<div class="golden" style="margin-top:12px"><div class="lab">Ролл на PickAGame</div><p style="margin:4px 0">У открытки свой жанр — заролль игру на PickAGame по всем условиям выше${fxRows(p).length?" и с учётом эффектов":""}, потом найди её здесь или впиши руками.</p>${S.config.pickUrl?`<a class="btn gold sm" href="${esc(S.config.pickUrl)}" target="_blank" rel="noopener">Открыть PickAGame</a>`:""}</div>`;
   h+=`<div style="margin-top:12px"><label class="fld">Поиск игры в базе<input type="text" id="gS" value="${esc(UI.q)}" placeholder="Начни вводить название" autocomplete="off"></label><div class="res" id="gR">${searchHTML(UI.q)}</div>
   <details style="margin-top:10px"${UI.manual?" open":""}><summary class="lab" style="cursor:pointer">Игры нет в базе</summary><div class="grid3" style="margin-top:8px"><label class="fld">Название<input type="text" id="mN" maxlength="80"></label><label class="fld">Часов по HLTB<input type="number" id="mH" step="0.1" min="0.5"></label><label class="fld">Год<input type="number" id="mY" min="1975" max="2027"></label></div><div class="acts"><button class="btn sm" id="mOk">Взять эту игру</button></div></details></div>`;
  }
@@ -582,7 +599,7 @@ function effPopup(id,who){
 }
 
 /* ---------- рендер: мешок ---------- */
-const BLD={mode:"n",tags:[],h:null,y:null,f:null,dev:"",note:"",task:""};
+const BLD={mode:"n",tags:[],h:null,y:null,f:null,dev:"",note:"",task:"",custom:""};
 function renderBag(){
  const bag=S.cards.filter(c=>c.status==="bag");const mine=bag.filter(c=>c.author===S.me);const p=me();
  const n=countFor(BLD);
@@ -590,13 +607,13 @@ function renderBag(){
  if(BLD.mode==="n"){
   b+=`<p class="muted">Сайт сам роллит игру по этим условиям. Тегов можно выбрать до трёх — у игры должны быть все.</p>`;
   P.TAG_GROUPS.forEach(([g,ts])=>{b+=`<div class="lab" style="margin-top:10px">${g}</div><div class="chips">${ts.map(t=>`<button class="chip ${BLD.tags.includes(t)?"on":""}" data-tag="${esc(t)}"${!BLD.tags.includes(t)&&BLD.tags.length>=3?" disabled":""}>${esc(tagRu(t))}</button>`).join("")}</div>`});
-  const known=new Set(P.TAG_GROUPS.flatMap(g=>g[1]));const custom=BLD.tags.filter(t=>!known.has(t));
-  b+=`<div class="lab" style="margin-top:10px">Свой тег — любой из ${TAGS.length} тегов HLTB</div>${custom.length?`<div class="chips" style="margin-bottom:6px">${custom.map(t=>`<button class="chip on" data-tag="${esc(t)}">${esc(tagRu(t))} ×</button>`).join("")}</div>`:""}<div class="acts" style="margin-top:0"><input type="text" id="bTag" list="alltags" placeholder="Начни вводить: Metroidvania, Souls, Survival…" style="flex:1"${BLD.tags.length>=3?" disabled":""}><button class="btn sm" id="bTagOk"${BLD.tags.length>=3?" disabled":""}>Добавить</button></div><datalist id="alltags">${TAGS.map(t=>`<option value="${esc(tagRu(t)===t?t:tagRu(t)+" ("+t+")")}">`).join("")}</datalist>`;
+  b+=`<div class="lab" style="margin-top:10px">Свой жанр или условие</div><input type="text" id="bCustom" maxlength="80" value="${esc(BLD.custom)}" placeholder="Метроидвания, соулслайк, игры про поезда…"><p class="muted" style="margin:4px 0 0;font-size:14px">Если заполнено — сайт не роллит сам: вытянувший роллит игру на PickAGame по всем условиям открытки и вписывает, что выпало.</p>`;
   const grp=(lab,key,arr)=>`<div class="lab" style="margin-top:10px">${lab}</div><div class="chips"><button class="chip ${BLD[key]==null?"on":""}" data-k="${key}" data-v="">Любая</button>${arr.map((a,i)=>`<button class="chip ${BLD[key]===i?"on":""}" data-k="${key}" data-v="${i}">${esc(a[0])}</button>`).join("")}</div>`;
   b+=grp("Длительность по HLTB","h",P.HOURS)+grp("Годы выхода","y",P.YEARS)+grp("Известность","f",P.FAME);
   b+=`<div class="lab" style="margin-top:10px">Студия (необязательно)</div><input type="text" id="bDev" list="devs" value="${esc(BLD.dev)}" placeholder="Например, Capcom"><datalist id="devs">${DEVSET.slice(0,4000).map(d=>`<option value="${esc(d)}">`).join("")}</datalist>`;
   b+=`<div class="lab" style="margin-top:10px">Пожелание (необязательно)</div><input type="text" id="bNote" maxlength="80" value="${esc(BLD.note)}" placeholder="С Новым годом, страдай">`;
-  b+=`<div class="acts"><button class="btn" id="bPut"${n<3||!p?" disabled":""}>Положить в мешок</button><b>Подходит игр: ${S.gamesReady?n:"…"}</b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}</div>`;
+  const cust=!!BLD.custom.trim();
+  b+=`<div class="acts"><button class="btn" id="bPut"${(!cust&&n<3)||!p?" disabled":""}>Положить в мешок</button>${cust?`<b>Ролл на PickAGame</b>`:`<b>Подходит игр: ${S.gamesReady?n:"…"}</b>${n<3&&S.gamesReady?`<span class="muted">— слишком жёстко</span>`:""}`}</div>`;
  }else{
   b+=`<p class="muted">Свободное задание — тот, кто вытянет, сам выберет игру под него. Можно вписать и конкретную игру. Золотая открытка даёт ×1,25 к лапкам.</p><textarea id="bTask" maxlength="200" placeholder="Пройди игру с самым новогодним вайбом">${esc(BLD.task)}</textarea><div class="acts"><button class="btn gold" id="bPut"${!p?" disabled":""}>Положить золотую открытку</button></div>`;
  }
@@ -633,7 +650,7 @@ function renderAdm(){
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
- <div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить награды и дату</button></div></div>
+ <div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить награды и дату</button></div></div>
  <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
  <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
@@ -674,20 +691,22 @@ function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
  on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aDone",completeForm);
  on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
+ const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0]);
  const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
  on("#mOk",()=>{const n=$("#mN").value.trim(),h=+$("#mH").value,y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, часы и год");UI.q="";pickGolden({n,h:Math.round(h*10)/10,y,f:100,tags:[],dev:"",manual:1})});
  // мешок
  const dv=$("#bDev");if(dv){dv.onchange=()=>{BLD.dev=dv.value.trim();schedule()};dv.onblur=()=>{if(BLD.dev!==dv.value.trim()){BLD.dev=dv.value.trim();schedule()}}}
+ const bc=$("#bCustom");if(bc){bc.oninput=()=>{BLD.custom=bc.value};bc.onblur=()=>schedule()}
  on("#bTagOk",()=>{const v=($("#bTag").value||"").trim().toLowerCase();if(!v)return;const t=TAGS.find(x=>x.toLowerCase()===v||tagRu(x).toLowerCase()===v||(tagRu(x)+" ("+x+")").toLowerCase()===v);if(!t)return toast("Такого тега нет в базе HLTB — выбери из подсказок");if(!BLD.tags.includes(t)&&BLD.tags.length<3)BLD.tags=[...BLD.tags,t];$("#bTag").value="";$("#bTag").blur();schedule()});
  const nt=$("#bNote");if(nt)nt.oninput=()=>BLD.note=nt.value;
  const tk=$("#bTask");if(tk)tk.oninput=()=>BLD.task=tk.value;
  on("#bPut",async()=>{const b=$("#bPut");b.disabled=true;let ok;
   if(BLD.mode==="g"){const t=BLD.task.trim();if(t.length<3){b.disabled=false;return toast("Напиши задание")}ok=await putCard({golden:true,task:t.slice(0,200)});if(ok)BLD.task=""}
-  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,f:BLD.f,dev:BLD.dev||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:""})}}
+  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,f:BLD.f,dev:BLD.dev||null,custom:BLD.custom.trim().slice(0,80)||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:"",custom:""})}}
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
- on("#aSave",()=>{saveConfig({prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null});toast("Сохранено")});
+ on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
  on("#aEffOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"give",key:$("#aEff").value});addFeed({uid:i,msg:"Судья выдаёт {a} эффект «"+E[$("#aEff").value].n+"»"});toast("Отправлено")});
@@ -720,7 +739,7 @@ let nreq=0;async function resolveNames(){
 /* ---------- декор ---------- */
 (function(){const s=$("#lights");const n=26;let h='<path d="M0 6 '+Array.from({length:n},(_,i)=>`Q${(i+.5)*1160/n} 22 ${(i+1)*1160/n} 6`).join(" ")+'" fill="none" stroke="#1d2a1d" stroke-width="2"/>';
  const cols=["#ff4d5e","#ffd166","#5ee08f","#5ab8ff","#ff8bd1"];for(let i=0;i<n;i++){const x=(i+.5)*1160/n;h+=`<g class="b" style="animation-delay:${(i%5)*.45}s"><rect x="${x-2.5}" y="13" width="5" height="4" fill="#555"/><ellipse cx="${x}" cy="22" rx="5" ry="7" fill="${cols[i%5]}"/><ellipse cx="${x}" cy="22" rx="9" ry="11" fill="${cols[i%5]}" opacity=".25"/></g>`}s.innerHTML=h})();
-if(A.bg){const b=$("#bgimg");b.style.backgroundImage=`url(${A.bg})`;b.hidden=false;$("#scene").style.display="none"}
+{const bi=new Image();bi.onload=()=>{const b=$("#bgimg");b.style.backgroundImage="url(img/bg.jpg)";b.hidden=false;$("#scene").style.display="none"};bi.src="img/bg.jpg"}
 (function(){const c=$("#snow");const x=c.getContext("2d");let W,H,fl=[];
  const rs=()=>{W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;fl=Array.from({length:Math.round(W/12)},()=>({x:Math.random()*W,y:Math.random()*H,r:(Math.random()*2+.6)*devicePixelRatio,s:Math.random()*.6+.25,d:Math.random()*6}))};
  addEventListener("resize",rs);rs();
