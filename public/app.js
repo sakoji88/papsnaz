@@ -394,8 +394,8 @@ async function complete(actual,rating,review){
 }
 async function dropGame(){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
- const mx=Math.max(0,maxOf(p,g));let rate=.25;const pl=getE(p,"plaid"),sl=getE(p,"slide");
- if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.1}else if(sl){take(p,"slide");rate=1}
+ const mx=Math.max(0,maxOf(p,g));let rate=.5;const pl=getE(p,"plaid"),sl=getE(p,"slide");
+ if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.2}else if(sl){take(p,"slide");rate=1}
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
  await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
@@ -869,7 +869,7 @@ function render(){
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
  on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);
- on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
+ on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 50% от максимума ("+Math.round(mx*.5)+"), эффекты могут это изменить, и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
  const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
  on("#avGOk",async()=>{const i=$("#aP").value,f=$("#avG").value;if(!i||!f)return;const src="img/avatars/"+f;await S.db.collection("avatars").doc(i).set({img:src}).catch(err);S.av[i]=src;toast("Аватарка для "+nm(i)+" стоит");schedule()});
  on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
