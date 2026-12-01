@@ -30,7 +30,7 @@ const GLYPH={
 };
 function med(k){const e=E[k];if(!e)return"";return `<span class="med" style="--c:${CATC[e.c]}"><svg viewBox="0 0 64 64" aria-hidden="true">${GLYPH[e.c]}</svg><img src="img/icons/${k}.png" alt="" onerror="this.remove()"></span>`}
 const IMGOK={};["cracker-n","cracker-g","cracker-v"].forEach(k=>{const i=new Image();i.onload=()=>{IMGOK[k]=1;schedule()};i.src="img/"+k+".png"});
-const CR={n:{n:"Обычные хлопушки",c:"#c0283a"},g:{n:"Подарочные хлопушки",c:"#d6aa55"},v:{n:"Гринчевы хлопушки",c:"#6b8f2a"}};
+const CR={n:{n:"Обычные хлопушки",c:"#c0283a"},g:{n:"Подарочные хлопушки",c:"#d6aa55"},v:{n:"Чахликовы хлопушки",c:"#6b8f2a"}};
 function crIcon(t){const c=CR[t].c;if(IMGOK["cracker-"+t])return `<img class="cri" src="img/cracker-${t}.png" alt="">`;return `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 12l12 5v6L2 28z" fill="${c}"/><rect x="14" y="10" width="36" height="20" rx="4" fill="${c}"/><path d="M26 10v20M38 10v20" stroke="#fff6" stroke-width="3"/><path d="M62 12l-12 5v6l12 5z" fill="${c}"/></svg>`}
 
 /* ---------- игры ---------- */
@@ -106,14 +106,43 @@ function loginForm(){return new Promise(res=>{
  const block=e=>{e.preventDefault()};dlg.addEventListener("cancel",block);
  $("#lOk").onclick=go;$("#lP").onkeydown=e=>{if(e.key==="Enter")go()};$("#lN").focus();
 })}
+/* ---------- интро, переход, звук ---------- */
+const AUD={music:new Audio("audio/music.mp3"),start:new Audio("audio/start.mp3")};
+AUD.music.loop=true;AUD.music.volume=.35;AUD.start.volume=.7;AUD.music.preload="auto";AUD.start.preload="auto";
+AUD.music.addEventListener("canplay",()=>{$("#musicBtn").hidden=false;syncMusicBtn()},{once:true});
+const musicOn=()=>lsGet("papsnaz_music")!=="0";
+function syncMusicBtn(){$("#musicBtn").classList.toggle("off",!musicOn())}
+function playMusic(){if(musicOn())AUD.music.play().catch(()=>{})}
+$("#musicBtn").onclick=()=>{lsSet("papsnaz_music",musicOn()?"0":"1");syncMusicBtn();if(musicOn())playMusic();else AUD.music.pause()};
+function burst(){return new Promise(res=>{
+ const c=$("#burst");c.hidden=false;const x=c.getContext("2d");const W=c.width=innerWidth*devicePixelRatio,H=c.height=innerHeight*devicePixelRatio;
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches){c.hidden=true;return res()}
+ const N=520,cx=W/2,cy=H*.62;const fl=Array.from({length:N},()=>{const a=Math.random()*Math.PI*2,sp=(Math.random()*14+4)*devicePixelRatio;return{x:cx+(Math.random()-.5)*W*.3,y:cy+(Math.random()-.5)*H*.2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3*devicePixelRatio,r:(Math.random()*5+2)*devicePixelRatio,s:Math.random()*Math.PI}});
+ const T=1700;const t0=performance.now();let revealed=false;
+ const tick=t=>{const k=(t-t0)/T;x.clearRect(0,0,W,H);
+  const white=k<.45?k/.45:k<.6?1:Math.max(0,1-(k-.6)/.4);x.fillStyle=`rgba(240,246,255,${white*.92})`;x.fillRect(0,0,W,H);
+  x.fillStyle="#fff";for(const f of fl){f.x+=f.vx;f.y+=f.vy;f.vx*=.985;f.vy=f.vy*.985+.08;f.s+=.1;x.globalAlpha=Math.max(0,1-k*.9);x.beginPath();x.arc(f.x+Math.sin(f.s)*3,f.y,f.r,0,7);x.fill()}x.globalAlpha=1;
+  if(k>.5&&!revealed){revealed=true;$("#intro").classList.add("gone")}
+  if(k<1)requestAnimationFrame(tick);else{c.hidden=true;$("#intro").hidden=true;res()}};
+ requestAnimationFrame(tick);
+})}
+function introGate(meInfo){return new Promise(res=>{
+ const plate=$("#inPlate");
+ const go=async(info)=>{AUD.start.play().catch(()=>{});playMusic();await burst();res(info)};
+ if(meInfo||!S.httpLogin){plate.innerHTML=`<button class="startbtn" id="startBtn">Начать</button>${meInfo?`<div class="in-err" style="color:#f3d58f">Ты — ${esc(meInfo.name)}</div>`:""}`;$("#startBtn").onclick=()=>go(meInfo);return}
+ plate.innerHTML=`<input type="text" id="lN" maxlength="24" placeholder="Ник" autocomplete="username"><input type="password" id="lP" placeholder="Пароль" autocomplete="current-password" style="font:16px 'Roboto Condensed';padding:9px 11px;border-radius:8px;border:1px solid #b8925a;background:#fffaf0;min-height:44px;width:100%;text-align:center"><button class="startbtn" id="startBtn">Начать</button><div class="in-err" id="lE">Новый ник — регистрация, существующий — вход</div>`;
+ const login=async()=>{try{const r=await api("POST","login",{name:$("#lN").value,pass:$("#lP").value});lsSet(TOKEN_KEY,r.token);go(r)}catch(e){$("#lE").textContent=e.message}};
+ $("#startBtn").onclick=login;$("#lP").onkeydown=e=>{if(e.key==="Enter")login()};
+})}
 async function bootHttp(){
+ S.httpLogin=true;
  let meInfo=null;
  if(lsGet(TOKEN_KEY)){try{meInfo=await api("GET","me")}catch(e){lsSet(TOKEN_KEY,null)}}
- if(!meInfo)meInfo=await loginForm();
+ meInfo=await introGate(meInfo);
  const db=makeHttpDb();
  S.db=db;S.me=meInfo.uid;S.sel=meInfo.uid;S.owner=!!meInfo.admin;S.http=true;S.names[meInfo.uid]=meInfo.name;
  const nb=document.createElement("div");nb.className="banner red";nb.id="netBanner";nb.hidden=true;nb.textContent="Нет связи с сервером — пробуем снова…";$("#banners").append(nb);
- const hud=$(".hud");const out=document.createElement("button");out.className="pill";out.textContent="Выйти";out.onclick=()=>{lsSet(TOKEN_KEY,null);location.reload()};hud.append(out);
+ const out=$("#outBtn");out.hidden=false;out.onclick=()=>{lsSet(TOKEN_KEY,null);location.reload()};
  const sub=(col,fn)=>db.collection(col).onSnapshot(s=>{fn(s.docs.map(d=>({id:d.id,...d.data()})));S.ready=true;schedule()});
  sub("users",a=>a.forEach(u=>S.names[u.id]=u.name));
  sub("players",a=>{S.players={};a.forEach(p=>S.players[p.id]=p)});
@@ -126,6 +155,7 @@ async function bootHttp(){
 async function boot(){
  const hasApi=await fetch("/api/ping").then(r=>r.ok).catch(()=>false);
  if(hasApi)return bootHttp();
+ introGate(null);
  let db=null,user=null;
  if(window.claude&&typeof window.claude.use==="function")[db,user]=await Promise.all([withTimeout(claude.use("db"),10000),withTimeout(claude.use("user"),10000)]);
  let meId=null;if(user){try{meId=await user.id()}catch(e){}}
@@ -321,7 +351,7 @@ async function complete(actual,rating,review){
   if(has(p,"lostgift")||has(p,"holebag")){gift=0;ann.push("Подарочная хлопушка потеряна")}
   p.streak=(p.streak||0)+1;const v=p.streak%3===0?1:0;
   p.cr={n:(p.cr.n||0)+ord,g:(p.cr.g||0)+gift,v:(p.cr.v||0)+v};p.turnOrd=ord;
-  ann.push("Хлопушки: обычных "+ord+", подарочных "+gift+(v?", гринчева 1":""));
+  ann.push("Хлопушки: обычных "+ord+", подарочных "+gift+(v?", чахликова 1":""));
  }
  ["glint","olivie","half","ntax","wind","ice","bill","holiday","hangover","lostgift","holebag","hard","matinee","cheat","corp"].forEach(k=>takeAll(p,k));
  p.played=[...(p.played||[]),g.n];p.done=(p.done||0)+1;p.owed=(p.owed||0)+(g.movie?0:1);p.phase="idle";p.card=null;p.game=null;
@@ -508,7 +538,7 @@ function crackerSVG(t){const c=CR[t].c;if(IMGOK["cracker-"+t]){const conf=Array.
 function crackerDlg(t,k,special,vile,msg){
  const body=special?`<div class="bigef"><span class="kind" style="--c:var(--judge)">Судейские эльфы</span><h2>${esc(special[0])}</h2><p>${esc(special[1])}</p></div>`:
   `<div class="bigef">${med(k)}<span class="kind" style="--c:${CATC[E[k].c]}">${P.CAT_1[E[k].c]}</span><h2>${esc(E[k].n)}</h2><p>${esc(E[k].d)}</p>${msg?`<p><b>${esc(msg)}</b></p>`:""}</div>`;
- openDlg(`<div class="lab" style="text-align:center">${({n:"Обычная хлопушка",g:"Подарочная хлопушка",v:"Гринчева хлопушка"})[t]}</div>${crackerSVG(t)}<div class="reveal">${body}<div class="acts" style="justify-content:center">${vile?`<button class="btn" id="vThrow">Выбрать цель</button>`:`<button class="btn" data-close>Дальше</button>`}</div></div>`);
+ openDlg(`<div class="lab" style="text-align:center">${({n:"Обычная хлопушка",g:"Подарочная хлопушка",v:"Чахликова хлопушка"})[t]}</div>${crackerSVG(t)}<div class="reveal">${body}<div class="acts" style="justify-content:center">${vile?`<button class="btn" id="vThrow">Выбрать цель</button>`:`<button class="btn" data-close>Дальше</button>`}</div></div>`);
  const cr=$("#cr");const pop=()=>cr.classList.add("pop");cr.onclick=pop;cr.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")pop()};setTimeout(pop,400);
  const vt=$("#vThrow");if(vt)vt.onclick=()=>throwVile(k);
 }
@@ -530,7 +560,7 @@ function completeForm(){
 function statusOf(p){if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
 function renderPlayers(){
  const ids=ranked();if(!S.selManual&&S.players[S.me])S.sel=S.me;if(!S.players[S.sel])S.sel=S.players[S.me]?S.me:ids[0]||S.me;
- const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
+ const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="dia ${p.phase==="play"?"on":""}"></span><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
  const join=!me()?`<div class="acts"><button class="btn" id="join"${S.canWrite&&!ended()?"":" disabled"}>Вступить в папсназ</button></div>`:"";
  return `<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch">${detail(S.sel)}</div></div>`;
 }
@@ -543,7 +573,7 @@ function detail(id){
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
- h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
+ h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" style="--c:${CATC[E[e.k].c]}" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
  const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
  h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
@@ -659,7 +689,7 @@ function renderAdm(){
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}">${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
- <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Гринчева</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
+ <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
  <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
 }
 async function judgeCracker(eff){
@@ -670,7 +700,7 @@ async function judgeCracker(eff){
   addFeed({uid:S.me,msg:"Глобальное событие: «"+e.n+"»"+(k==="fever"?"":"")});return toast("Запущено: "+e.n)}
  if(!ids.length)return toast("Нет участников");
  if(k==="elfgift"||k==="elftrick"){const t=await choose(e.n,e.d,ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!t)return;await send({target:t,from:S.me,kind:"give",key:k});addFeed({uid:t,msg:"Судья: «"+e.n+"» для {a}"});return}
- if(k==="grinchrun"){const t=rnd(ids);const v=rnd(VILE);await send({target:t,from:S.me,kind:"vile",key:v});addFeed({uid:t,msg:"Гринч сбежал от судьи и кинул «"+E[v].n+"» в {a}"});return toast("Гринч прилетел в "+nm(t))}
+ if(k==="grinchrun"){const t=rnd(ids);const v=rnd(VILE);await send({target:t,from:S.me,kind:"vile",key:v});addFeed({uid:t,msg:"Чахлик сбежал от судьи и кинул «"+E[v].n+"» в {a}"});return toast("Чахлик прилетел в "+nm(t))}
  if(k==="voice"){const t=rnd(ids);const r=await choose(e.n,nm(t)+" должен спеть новогоднюю песню",[{v:5,html:"<b>Спел</b> — +5"},{v:-5,html:"<b>Отказался</b> — −5"}]);if(r==null)return;addFeed({uid:t,pts:r,msg:"Лучший голос папсназа: {a} "+(r>0?"поёт":"отказывается петь")});return}
  if(k==="duel"){const a=await choose(e.n,"Кто победил в дуэли?",ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!a)return;const b=await choose(e.n,"Кто проиграл?",ids.filter(i=>i!==a).map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!b)return;addFeed({uid:a,pts:5,b,msg:"{a} побеждает {b} в снежной дуэли"});addFeed({uid:b,pts:-2,b:a,msg:"{a} проигрывает снежную дуэль {b}"});return}
 }
@@ -681,7 +711,8 @@ const view=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)&&(h!=="m
 let rt=0;function schedule(){cancelAnimationFrame(rt);rt=requestAnimationFrame(render)}
 function render(){
  const v=view();document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));$("#admTab").hidden=!S.owner;
- const ids=Object.keys(S.players);$("#pCount").textContent=ids.length+" "+plural(ids.length,"участник","участника","участников")+(S.config.end?" · финал "+new Date(S.config.end).toLocaleDateString("ru",{day:"numeric",month:"long"}):"");
+ const ids=Object.keys(S.players);$("#pCount").textContent=ids.length+" "+plural(ids.length,"участник","участника","участников");
+ {const t=$("#pTimer");if(S.config.end){const ms=new Date(S.config.end+"T23:59:59")-now();if(ms>0){const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);t.textContent="осталось "+d+" "+plural(d,"день","дня","дней")+", "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")}else t.textContent="ивент завершён"}}
  const pm=$("#pMine");pm.hidden=!me();if(me())pm.textContent=mand(pts(S.me));
  if(!S.ready)return;
  const a=document.activeElement;if(a&&$("#view").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
@@ -751,6 +782,6 @@ let nreq=0;async function resolveNames(){
  if(matchMedia("(prefers-reduced-motion: reduce)").matches){x.fillStyle="rgba(255,255,255,.8)";fl.forEach(f=>{x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()});return}
  let t=0;const tick=()=>{t+=.01;x.clearRect(0,0,W,H);x.fillStyle="rgba(255,255,255,.85)";for(const f of fl){f.y+=f.s*devicePixelRatio;f.x+=Math.sin(t+f.d)*.3;if(f.y>H){f.y=-4;f.x=Math.random()*W}x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()}requestAnimationFrame(tick)};tick();
 })();
-render();loadGames();
+render();loadGames();setInterval(()=>{if(S.ready)render()},60000);
 boot().catch(e=>{console.log(e);banner("Не удалось запустить страницу","red")});
 }

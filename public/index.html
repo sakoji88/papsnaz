@@ -68,7 +68,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .mx{text-align:right}
 .mx .v{font-size:42px;font-weight:800;color:var(--lac);line-height:1}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:8px;border:0;background:linear-gradient(180deg,#8f2a30,var(--lac));color:#fff8e6;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:15px;box-shadow:inset 0 0 0 1px var(--gold),0 3px 0 var(--lac2)}
-.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px var(--gold)}
+.btn{text-decoration:none}.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px var(--gold)}
 .btn.gold{background:linear-gradient(180deg,#f3d58f,#c9973c);color:var(--ink);box-shadow:inset 0 0 0 1px #8a6420,0 3px 0 #8a6420}
 .btn.ghost{background:transparent;color:var(--lac);box-shadow:inset 0 0 0 2px var(--lac)}
 .btn.sm{min-height:40px;padding:0 14px;font-size:13px}
@@ -176,6 +176,65 @@ dialog .parch{max-height:88vh;overflow:auto;padding:22px}
 @keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
 .parch h2{font-family:"Ruslan Display",serif;font-weight:400;letter-spacing:.03em}
 .tabs a{background:linear-gradient(180deg,rgba(255,255,255,.06),transparent);border:1px solid rgba(214,170,85,.35)}
+
+/* ===== v4: доска как вывеска, интро, переход ===== */
+body{background:#060b18}
+#scene,#bgimg{filter:saturate(1.05)}
+.board{max-width:1240px;margin:26px auto 40px;padding:0;border-radius:6px;background:none;box-shadow:0 40px 90px rgba(0,0,0,.7)}
+.board .cap{top:-24px;left:-14px;width:calc(100% + 28px);height:44px;z-index:3}
+.beam{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:12px 14px 10px;border-radius:8px 8px 0 0;
+ background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 7px),repeating-linear-gradient(0deg,rgba(255,220,160,.05) 0 2px,transparent 2px 19px),linear-gradient(180deg,#5a3f2c,#3a271b 60%,#2b1d14);
+ box-shadow:inset 0 2px 0 rgba(255,220,160,.15),inset 0 -3px 0 rgba(0,0,0,.4),0 4px 0 #1b120c}
+.beam .icicles{position:absolute;left:0;right:0;width:100%;bottom:-26px;height:30px;z-index:3;pointer-events:none}
+.beam-side{display:flex;gap:8px;align-items:center}.beam-side.r{justify-content:flex-end}
+.ico{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(214,170,85,.6);background:linear-gradient(180deg,#3a2a1f,#1e150f);color:var(--gold2);transform:rotate(45deg);border-radius:6px;box-shadow:0 2px 0 #000}
+.ico svg{width:20px;height:20px;transform:rotate(-45deg)}
+.ico .mute{display:none}.ico.off .mute{display:block}.ico.off{color:#8a7a60}
+.tabs{margin:0;gap:0}
+.tabs a{background:none;border:0;border-radius:0;color:#e9d6a8;font-size:clamp(15px,1.6vw,20px);letter-spacing:.06em;padding:8px 18px;position:relative;text-shadow:0 2px 0 #000}
+.tabs a+a::before{content:"";position:absolute;left:-5px;top:50%;width:9px;height:9px;transform:translateY(-50%) rotate(45deg);background:#1b120c;box-shadow:0 0 0 1px #8a6a3a}
+.tabs a.on{background:linear-gradient(180deg,#2a1d14,#14100c);color:#fff;box-shadow:inset 0 0 0 1px #8a6a3a,inset 0 0 18px rgba(214,170,85,.25);border-radius:4px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
+.board .lights{position:relative;left:0;top:0;width:100%;height:26px;margin:-4px 0 -14px;z-index:2}
+.body{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;background:linear-gradient(90deg,#2b1d14,#3a271b 50%,#2b1d14)}
+.pillar{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='60'%3E%3Crect width='30' height='60' fill='%23362418'/%3E%3Cpath d='M15 4l9 26-9 26-9-26z' fill='none' stroke='%23c9973c' stroke-width='2'/%3E%3Cpath d='M15 16l4 14-4 14-4-14z' fill='%23c9973c' opacity='.6'/%3E%3Cpath d='M3 0v60M27 0v60' stroke='%23c9973c' stroke-width='1.2' opacity='.7'/%3E%3C/svg%3E") repeat-y center/30px 60px;box-shadow:inset 0 0 0 1px #1b120c,inset 6px 0 10px rgba(0,0,0,.4)}
+#view{padding:20px 14px 16px;min-height:60vh}
+.shelf{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:10px 16px 12px;border-radius:0 0 8px 8px;flex-wrap:wrap;
+ background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 6px),linear-gradient(180deg,#5a3f2c,#2b1d14);box-shadow:inset 0 3px 0 rgba(255,220,160,.12),0 8px 0 #1b120c}
+.plaque{display:flex;align-items:center;gap:14px;background:linear-gradient(180deg,#2a1d14,#14100c);border:1px solid #8a6a3a;border-radius:6px;padding:8px 16px;box-shadow:inset 0 0 16px rgba(214,170,85,.18)}
+.plaque b{font:400 28px/1 "Ruslan Display",serif;background:linear-gradient(180deg,#fff,#c8d4e2 55%,#8ea3bd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.plaque span{color:var(--gold2);font-weight:700;white-space:nowrap}
+.decor{display:flex;align-items:flex-end;gap:14px;margin-bottom:-4px}
+.decor img{height:44px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}.decor .d1{transform:rotate(-8deg)}.decor .d3{transform:rotate(6deg)}
+.decor .candle{width:22px;height:52px}
+@media(max-width:700px){.beam{grid-template-columns:minmax(0,1fr) auto}.beam-side:first-child{display:none}.tabs{grid-column:1/-1;order:3}.decor{display:none}.body{grid-template-columns:12px minmax(0,1fr) 12px}}
+/* пергамент с рваным краем и заклёпками */
+.parch{background:none!important;box-shadow:none!important;position:relative;isolation:isolate;padding:18px}
+.parch::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:4px;filter:url(#rough);
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 40%,#f1e6cc,#e2d0a8 75%,#cdb383);
+ box-shadow:inset 0 0 40px rgba(110,70,30,.35),0 6px 16px rgba(0,0,0,.45)}
+.parch::after{content:"";position:absolute;inset:8px;z-index:-1;pointer-events:none;background:radial-gradient(circle,#2b2b2b 0 4px,#777 5px,transparent 6px) 0 0/12px 12px no-repeat,radial-gradient(circle,#2b2b2b 0 4px,#777 5px,transparent 6px) 100% 0/12px 12px no-repeat,radial-gradient(circle,#2b2b2b 0 4px,#777 5px,transparent 6px) 0 100%/12px 12px no-repeat,radial-gradient(circle,#2b2b2b 0 4px,#777 5px,transparent 6px) 100% 100%/12px 12px no-repeat}
+dialog .parch::before{filter:none}
+.row{grid-template-columns:14px 24px minmax(0,1fr) auto}
+.dia{width:12px;height:12px;transform:rotate(45deg);border:1.5px solid #6b5536;background:transparent}
+.dia.on{background:radial-gradient(circle,#7ee08f,#2f8f4e);border-color:#1f5c33;box-shadow:0 0 6px #5ee08f}
+.row.on{background:linear-gradient(90deg,rgba(43,29,20,.85),rgba(43,29,20,.55));color:#f6e9c8;box-shadow:inset 0 0 0 1px #8a6a3a;border-radius:4px}
+.row.on .gm,.row.on .rk{color:#d9c39a}
+.effs{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px 8px}
+.ef{padding-top:14px;position:relative}
+.ef::before{content:"";position:absolute;top:2px;left:10%;right:10%;height:2px;background:var(--c)}
+.ef::after{content:"";position:absolute;top:-2px;left:calc(50% - 5px);width:10px;height:10px;transform:rotate(45deg);background:var(--c);box-shadow:0 0 0 2px #efe2c4}
+/* интро */
+#intro{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(24px,6vh,60px);background:radial-gradient(ellipse at 50% 60%,rgba(5,10,25,.15),rgba(5,10,25,.65)),url(img/bg.jpg) center/cover no-repeat,#0a1226;transition:opacity .6s}
+#intro.gone{opacity:0;pointer-events:none}
+.in-logo{font:400 clamp(56px,12vw,150px)/1 "Ruslan Display",serif;text-align:center;background:linear-gradient(180deg,#fff 0%,#e9eef5 38%,#9fb2c8 52%,#f5f8fc 70%,#c8d4e2 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #1a2340) drop-shadow(0 12px 26px rgba(0,0,0,.7))}
+.in-logo small{display:block;font:800 clamp(14px,2vw,20px)/1.3 "Roboto Condensed";letter-spacing:.4em;text-transform:uppercase;color:var(--gold2);-webkit-text-fill-color:var(--gold2);margin-top:10px}
+.in-plate{display:grid;gap:12px;justify-items:center;width:min(420px,90vw)}
+.in-plate input{text-align:center}
+.startbtn{min-width:260px;min-height:62px;padding:0 40px;font:800 24px "Roboto Condensed";letter-spacing:.12em;text-transform:uppercase;color:#fff;border:0;background:linear-gradient(180deg,#3a4a5e,#1c2633);box-shadow:inset 0 0 0 2px #c9973c,inset 0 0 0 4px #1c2633,inset 0 0 0 5px #8a6a3a,0 10px 30px rgba(0,0,0,.6);clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,22px 100%,0 50%);transition:filter .2s,transform .2s}
+.startbtn:hover{filter:brightness(1.25);transform:scale(1.03)}.startbtn[disabled]{opacity:.6}
+.in-err{color:var(--gold2);font-weight:700;min-height:1.3em;text-shadow:0 1px 2px #000}
+#burst{position:fixed;inset:0;z-index:45;width:100%;height:100%;pointer-events:none}
+.top{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -209,16 +268,30 @@ dialog .parch{max-height:88vh;overflow:auto;padding:22px}
 <div id="bgimg" hidden></div>
 <canvas id="snow"></canvas>
 <div id="banners"></div>
-<header class="top">
- <h1 class="logo">ПАПСНАЗ<small>Новогодний ивент · 2026/27</small></h1>
- <div class="hud"><span class="pill" id="pCount">…</span><span class="pill" id="pMine" hidden></span></div>
-</header>
-<div class="board">
- <svg class="cap" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q20 6 60 14 T140 12 T230 16 T330 10 T420 18 T520 8 T620 16 T720 10 T820 18 T920 9 T1020 16 T1120 10 T1200 22 V36 Q1180 30 1160 38 Q1140 28 1110 36 Q1080 26 1040 34 Q1000 24 960 33 Q920 26 880 34 Q840 25 800 33 Q760 26 720 34 Q680 25 640 33 Q600 26 560 34 Q520 25 480 33 Q440 26 400 34 Q360 25 320 33 Q280 26 240 34 Q200 25 160 33 Q120 26 80 34 Q40 26 0 36Z" fill="#f4f8fc"/><path d="M0 30 Q20 6 60 14 T140 12 T230 16 T330 10 T420 18 T520 8 T620 16 T720 10 T820 18 T920 9 T1020 16 T1120 10 T1200 22" fill="none" stroke="#fff" stroke-width="2"/></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+</defs></svg>
+<div class="board" id="board">
+ <div class="beam">
+  <svg class="cap" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q20 6 60 14 T140 12 T230 16 T330 10 T420 18 T520 8 T620 16 T720 10 T820 18 T920 9 T1020 16 T1120 10 T1200 22 V36 Q1180 30 1160 38 Q1140 28 1110 36 Q1080 26 1040 34 Q1000 24 960 33 Q920 26 880 34 Q840 25 800 33 Q760 26 720 34 Q680 25 640 33 Q600 26 560 34 Q520 25 480 33 Q440 26 400 34 Q360 25 320 33 Q280 26 240 34 Q200 25 160 33 Q120 26 80 34 Q40 26 0 36Z" fill="#f4f8fc"/><path d="M0 30 Q20 6 60 14 T140 12 T230 16 T330 10 T420 18 T520 8 T620 16 T720 10 T820 18 T920 9 T1020 16 T1120 10 T1200 22" fill="none" stroke="#fff" stroke-width="2"/></svg>
+  <svg class="icicles" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><g fill="#e8f3fb" opacity=".9"><path d="M40 0l6 26 6-26zM120 0l4 18 4-18zM260 0l7 34 7-34zM410 0l4 16 4-16zM560 0l6 24 6-24zM700 0l5 30 5-30zM860 0l4 14 4-14zM990 0l7 32 7-32zM1110 0l5 22 5-22z"/></g></svg>
+  <div class="beam-side"><button class="ico" id="musicBtn" hidden title="Музыка" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/><path class="mute" d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/></svg></button></div>
+  <nav class="tabs" id="tabs"><a href="#uchastniki">Участники</a><a href="#meshok">Мешок</a><a href="#pravila">Правила</a><a href="#effekty">Эффекты</a><a href="#lenta">Лента</a><a href="#masterskaya" id="admTab" hidden>Мастерская</a></nav>
+  <div class="beam-side r"><span class="pill" id="pMine" hidden></span><button class="ico" id="outBtn" hidden title="Выйти" aria-label="Выйти"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ </div>
  <svg class="lights" viewBox="0 0 1160 30" preserveAspectRatio="none" aria-hidden="true" id="lights"></svg>
- <nav class="tabs" id="tabs"><a href="#uchastniki">Участники</a><a href="#meshok">Мешок</a><a href="#pravila">Правила</a><a href="#effekty">Эффекты</a><a href="#lenta">Лента</a><a href="#masterskaya" id="admTab" hidden>Мастерская</a></nav>
- <main id="view"><div class="parch empty">Загружаем мешок Деда Мороза…</div></main>
+ <div class="body"><div class="pillar"></div><main id="view"><div class="parch"><div class="empty">Загружаем мешок Деда Мороза…</div></div></main><div class="pillar"></div></div>
+ <div class="shelf">
+  <div class="plaque"><b>ПАПСНАЗ</b><span id="pTimer">новогодний ивент</span></div>
+  <div class="decor" aria-hidden="true"><img src="img/cracker-g.png" alt="" class="d1"><svg class="candle" viewBox="0 0 30 70"><rect x="9" y="22" width="12" height="44" rx="2" fill="#efe2c4"/><path d="M15 4c5 8 5 13 0 17-5-4-5-9 0-17z" fill="#ffcf5a"/><ellipse cx="15" cy="12" rx="10" ry="12" fill="#ffcf5a" opacity=".25"/></svg><img src="img/cracker-n.png" alt="" class="d2"><svg class="candle" viewBox="0 0 30 70"><rect x="9" y="30" width="12" height="36" rx="2" fill="#c0283a"/><path d="M15 12c5 8 5 13 0 17-5-4-5-9 0-17z" fill="#ffcf5a"/><ellipse cx="15" cy="20" rx="10" ry="12" fill="#ffcf5a" opacity=".25"/></svg><img src="img/cracker-v.png" alt="" class="d3"></div>
+  <span class="pill" id="pCount">…</span>
+ </div>
 </div>
+<div id="intro">
+ <div class="in-logo">ПАПСНАЗ<small>Новогодний ивент · 2026/27</small></div>
+ <div class="in-plate" id="inPlate"><button class="startbtn" id="startBtn" disabled>Загрузка…</button></div>
+</div>
+<canvas id="burst" hidden></canvas>
 <dialog id="dlg"><div class="parch" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden></div>
 <script>window.PZ_ASSETS={icons:[],bg:null};</script>
