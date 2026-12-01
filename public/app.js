@@ -374,6 +374,9 @@ async function pickGolden(g){/*ручной выбор: золотая или с
  p.game={...g,at:now(),garland:p.pendingGarland||0};delete p.pendingGarland;p.phase="play";
  await savePlayer(p);addFeed({uid:S.me,msg:"{a} "+(p.card&&p.card.golden?"выбирает по золотой открытке":"роллит на PickAGame")+" «"+g.n+"»"});
 }
+const cardSnap=c=>c?{author:c.author||null,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""}:null;
+function cardPeek(c,label){if(!c)return"";const body=c.golden?`<div class="cond"><span>Задание</span><b>${esc(c.task||"—")}</b></div>`:(c.cond?condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(""):`<p class="muted">Без условий</p>`);
+ return `<details class="cpeek" data-pk="${hash((label||"")+JSON.stringify(c))}"><summary>${esc(label||"Открытка")} ${c.golden?"· золотая ":""}от ${esc(nm(c.author))}</summary><div class="cpeek-b">${body}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}</div></details>`}
 async function complete(actual,rating,review){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
  const res=score(p,g,actual,true);
@@ -382,7 +385,7 @@ async function complete(actual,rating,review){
  let duel=null;
  if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
   if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
- await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,hours:actual,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
+ await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
  if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
  if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
@@ -406,7 +409,7 @@ async function dropGame(){
  const mx=Math.max(0,maxOf(p,g));let rate=.5;const pl=getE(p,"plaid"),sl=getE(p,"slide");
  if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:.2}else if(sl){take(p,"slide");rate=1}
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
- await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
+ await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
  p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
@@ -706,7 +709,7 @@ function detail(id){
  const es=effs(p);
  h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" style="--c:${CATC[E[e.k].c]}" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
  const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
- h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
+ h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}${f.card&&(f.card.cond||f.card.golden)?cardPeek(f.card,"Открытка"):""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
 }
 const isVid=s=>/\.(mp4|webm)$/i.test(s||"");
@@ -724,7 +727,7 @@ async function uploadAvatar(file,target){
 }
 function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
-  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`}
+  return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`+(!g.movie&&p.card&&(p.card.cond||p.card.golden)?cardPeek(p.card,"Твоя открытка"):"")}
  if(p.phase==="card"&&p.card){const c=p.card;
   if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
   return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
@@ -870,8 +873,10 @@ function render(){
  const a=document.activeElement;if(a&&$("#view").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
  const html=v==="uchastniki"?renderPlayers():v==="meshok"?renderBag():v==="pravila"?renderRules():v==="effekty"?renderEffects():v==="lenta"?renderFeed():renderAdm();
  const keep=[...document.querySelectorAll("#view .side,#view .res")].map(e=>e.scrollTop);
+ const openD=new Set([...document.querySelectorAll("#view details.cpeek[open]")].map(d=>d.dataset.pk));
  const oldV={};document.querySelectorAll("#view video[data-av]").forEach(v=>{oldV[v.dataset.av+"|"+v.className]=v});
  $("#view").innerHTML=html;
+ document.querySelectorAll("#view details.cpeek").forEach(d=>{if(openD.has(d.dataset.pk))d.open=true});
  document.querySelectorAll("#view video[data-av]").forEach(v=>{const k=v.dataset.av+"|"+v.className,o=oldV[k];if(o){delete oldV[k];v.replaceWith(o);o.play().catch(()=>{})}});
  document.querySelectorAll("#view .side,#view .res").forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
  bindView();fitNames();processInbox();resolveNames();loadCovers();
