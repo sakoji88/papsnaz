@@ -229,6 +229,8 @@ function ladder(T){let s=0;for(let h=0;h<T;h++){const part=Math.min(1,T-h);s+=pa
 /* бонусы — проценты от очков за время, чтобы короткие игры не перевешивали длинные */
 const ageK=y=>!y?0:y<2000?25:y<=2005?18:y<=2011?12:y<=2017?6:y<=2021?3:0;
 const fameK=f=>f<30?15:f<200?10:f<1000?5:0;
+const FIX=()=>Math.max(0,Math.min(30,S.config.fix==null?5:+S.config.fix));/* фикса за прохождение */
+const fixFor=(hl,F0)=>{const F=F0==null?FIX():F0;return hl>=1?F:Math.max(Math.min(2,F),Math.round(F*hl))};
 function score(p,game,actual,final){
  if(game.movie)return{total:20,lines:[["Просмотр «"+game.n+"»",20]],notes:[]};
  const hl=game.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);
@@ -240,8 +242,8 @@ function score(p,game,actual,final){
  if(on("glint")){const g=getE(p,"glint");const m=g.up?2.5:2;if(final){const k=rnd(["age","fame"]);prm[k]=Math.round(prm[k]*m);notes.push("Глинтвейн: "+PN[k]+" ×"+m)}else notes.push("Глинтвейн удвоит случайный параметр")}
  if(has(p,"olivie")){if(final){const k=rnd(["age","fame"]);prm[k]=0;notes.push("Переел оливье: "+PN[k]+" не считается")}else notes.push("Оливье обнулит случайный параметр")}
  if(has(p,"half")){prm.age=Math.floor(prm.age/2);prm.fame=Math.floor(prm.fame/2);notes.push("Полбатона: возраст и известность пополам")}
- L.push(["Время ("+fmtH(T)+")",prm.time],["Возраст ("+(game.y||"?")+", +"+ageK(game.y)+"%)",prm.age],["Известность (+"+fameK(game.f)+"%)",prm.fame]);
- let sum=prm.time+prm.age+prm.fame;
+ const fx=fixFor(hl);L.push(["Прохождение",fx],["Время ("+fmtH(T)+")",prm.time],["Возраст ("+(game.y||"?")+", +"+ageK(game.y)+"%)",prm.age],["Известность (+"+fameK(game.f)+"%)",prm.fame]);
+ let sum=fx+prm.time+prm.age+prm.fame;
  const tx=takeAllCount(p,"ntax");if(tx){L.push(["Новогодний налог",-6*tx]);sum-=6*tx}
  let pct=0;const PL=[];
  
@@ -295,7 +297,6 @@ function buildFilter(cond){
  return F;
 }
 function match(g,F){
- if(g.h<1)return false;
  if(F.tags&&!F.tags.every(i=>g.t.includes(i)))return false;
  if(F.h&&(g.h<F.h[0]||g.h>F.h[1]))return false;
  if(F.y&&(g.y<F.y[0]||g.y>F.y[1]))return false;
@@ -419,7 +420,7 @@ async function complete(actual,rating,review){
  // хлопушки
  if(!g.movie){
   const hh=Math.min(actual,g.h);const ord=1+Math.min(3,Math.floor(g.h/10));
-  let gift=(g.h>=2?1:0)+(hh>=15?1:0)+(hh>=25?1:0);if(globals().some(x=>x.k==="double"))gift*=2;
+  let gift=1+(hh>=15?1:0)+(hh>=25?1:0);if(globals().some(x=>x.k==="double"))gift*=2;
   if(has(p,"lostgift")||has(p,"holebag")){gift=0;ann.push("Подарочная хлопушка потеряна")}
   p.streak=(p.streak||0)+1;const v=p.streak%3===0?1:0;
   p.cr={n:(p.cr.n||0)+ord,g:(p.cr.g||0)+gift,v:(p.cr.v||0)+v};p.turnOrd=ord;
@@ -848,7 +849,7 @@ function renderAdm(){
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
- <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Рероллов на открытку</h3><div class="acts" style="margin-top:0;align-items:center"><input type="number" id="aRR" min="0" max="9" value="${maxRR()<0?2:maxRR()}" style="max-width:100px"${maxRR()<0?" disabled":""}><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aRRinf"${maxRR()<0?" checked":""}> бесконечно</label></div><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Бесконечно — работает сразу у всех; число — со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
+ <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Фикса за прохождение</h3><input type="number" id="aFix" min="0" max="30" value="${FIX()}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">Столько лапок даёт любая пройденная игра сверху к очкам за время. Игры короче часа получают долю. После изменения нажми «Пересчитать лапки», чтобы старые прохождения тоже обновились.</p><div class="divider"></div><h3>Рероллов на открытку</h3><div class="acts" style="margin-top:0;align-items:center"><input type="number" id="aRR" min="0" max="9" value="${maxRR()<0?2:maxRR()}" style="max-width:100px"${maxRR()<0?" disabled":""}><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aRRinf"${maxRR()<0?" checked":""}> бесконечно</label></div><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Бесконечно — работает сразу у всех; число — со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
  <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
  <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
@@ -860,7 +861,7 @@ function renderAdm(){
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
  ${S.http?`<div class="divider"></div><h3>Удалить участника</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Берётся участник, выбранный выше. Его обычные открытки из мешка удалятся, а чужая открытка, которую он держит, вернётся в мешок. Лента остаётся.</p><div class="acts" style="margin-top:0"><button class="btn ghost sm" id="aKick">Удалить участника</button></div>`:""}
- <div class="divider"></div><h3>Пересчёт по новой формуле</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Пересчитывает уже записанные прохождения и дропы под текущую формулу лапок (возраст и известность — проценты). Эффекты, которые тогда действовали, сохраняются как разница. Каждую запись пересчитывает один раз.</p><div class="acts" style="margin-top:0"><button class="btn ghost sm" id="aRecalc">Пересчитать лапки</button></div>
+ <div class="divider"></div><h3>Пересчёт по новой формуле</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Подгоняет уже записанные прохождения и дропы под текущую формулу и фиксу. Эффекты, которые тогда действовали, сохраняются как разница. Можно жать после каждого изменения фиксы — лишнего не начислит.</p><div class="acts" style="margin-top:0"><button class="btn ghost sm" id="aRecalc">Пересчитать лапки</button></div>
  <div class="divider"></div><h3>Тестовые открытки</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обычные открытки со случайными условиями от «Эльфа-тестера» — их может тянуть кто угодно, включая тебя. Полный сброс их удалит.</p><div class="acts" style="margin-top:0"><input type="number" id="aTestN" min="1" max="30" value="5" style="max-width:100px"><button class="btn sm" id="aTestOk">Накидать в мешок</button></div>
  ${S.http?`<div class="divider"></div><h3>Сброс для тестов</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обнуляет прогресс всех участников, ленту, лапки, хлопушки, эффекты и обычные открытки. Остаются: участники и их ники, спрайты, наказания, награды, настройки и все золотые открытки (вернутся в запас).</p><button class="btn ghost sm" id="aReset2">Полный сброс</button>`:""}
  <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
@@ -936,26 +937,27 @@ function bindView(){
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
- on("#aRRinf",()=>{$("#aRR").disabled=$("#aRRinf").checked});on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({rerolls:$("#aRRinf").checked?-1:Math.max(0,Math.min(9,Math.round(+$("#aRR").value||0))),goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
+ on("#aRRinf",()=>{$("#aRR").disabled=$("#aRRinf").checked});on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({fix:Math.max(0,Math.min(30,Math.round(+$("#aFix").value||0))),rerolls:$("#aRRinf").checked?-1:Math.max(0,Math.min(9,Math.round(+$("#aRR").value||0))),goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  [["#aP","p"],["#aEff","e"],["#aCr","c"],["#aGl","g"]].forEach(([s,k])=>{const el=$(s);if(el){if(ADM[k]&&k!=="p"&&k!=="e")el.value=ADM[k];el.onchange=()=>{ADM[k]=el.value}}});
  on("#aKick",async()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");const n=nm(i);
   const v=await choose("Удалить «"+n+"»?","Его карточка, эффекты и хлопушки пропадут. Это не отменить.",[{v:1,html:"<b>Убрать из ивента</b><br><span class='muted'>аккаунт останется, сможет вступить заново</span>"},...(i!==S.me?[{v:2,html:"<b>Удалить вместе с аккаунтом</b><br><span class='muted'>ник освободится, войти по паролю будет нельзя</span>"}]:[]),{v:0,html:"Отмена"}]);
   if(!v)return;try{await api("POST","kick",{uid:i,account:v===2});delete S.players[i];if(S.sel===i)S.sel=null;addFeed({uid:S.me,msg:"Судья удалил из ивента: "+n});toast(n+" удалён");schedule()}catch(e){toast(e.message||"Не вышло")}});
  on("#aRecalc",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");
-  const oldAge=y=>y<2000?10:y<=2005?7:y<=2011?5:y<=2017?3:y<=2021?1:0,oldFame=f=>f<30?8:f<200?5:f<1000?2:0;
-  const base=(g,actual,old)=>{const hl=g.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);const tm=Math.round(ladder(T));return old?tm+oldAge(g.y)+oldFame(g.f):tm+Math.round(tm*ageK(g.y)/100)+Math.round(tm*fameK(g.f)/100)};
+  const oldAge=y=>y<2000?10:y<=2005?7:y<=2011?5:y<=2017?3:y<=2021?1:0,oldFame=f=>f<30?8:f<200?5:f<1000?2:0;const FV=2;
+  /* версии формулы: 0 — плоские бонусы, 1 — проценты, 2 — проценты + фикса */
+  const base=(g,actual,v,F)=>{const hl=g.h;const T=actual==null?hl:(actual>=hl||hl<=5?hl:(actual+hl)/2);const tm=Math.round(ladder(T));if(v===0)return tm+oldAge(g.y)+oldFame(g.f);const p=tm+Math.round(tm*ageK(g.y)/100)+Math.round(tm*fameK(g.f)/100);return v===1?p:p+fixFor(hl,F)};
   const ch=[],skip=[];
-  for(const f of S.feed){if(f.rc||(f.kind!=="done"&&f.kind!=="drop")||typeof f.pts!=="number")continue;
+  for(const f of S.feed){const pv=f.rc||0,pF=f.rcf==null?5:f.rcf,nF=FIX();if((pv>=FV&&pF===nF)||(f.kind!=="done"&&f.kind!=="drop")||typeof f.pts!=="number")continue;
    const g=G.find(x=>norm(x.n)===norm(f.game));if(!g){skip.push(f.game);continue}
-   let np;if(f.kind==="done"){if(typeof f.hours!=="number"||!(f.hours>0)){skip.push(f.game);continue}np=f.pts+base(g,f.hours,false)-base(g,f.hours,true)}
-   else{const o=base(g,null,true),n=base(g,null,false);np=o?Math.round(f.pts*n/o):f.pts}
+   let np;if(f.kind==="done"){if(typeof f.hours!=="number"||!(f.hours>0)){skip.push(f.game);continue}np=f.pts+base(g,f.hours,FV,nF)-base(g,f.hours,pv,pF)}
+   else{const o=base(g,null,pv,pF),n=base(g,null,FV,nF);np=o?Math.round(f.pts*n/o):f.pts}
    ch.push({f,np})}
   if(!ch.length)return toast(skip.length?"Нечего пересчитывать (не нашлось в базе: "+skip.length+")":"Нечего пересчитывать");
   const per={};ch.forEach(c=>{per[c.f.uid]=(per[c.f.uid]||0)+(c.np-c.f.pts)});
   const lines=Object.entries(per).map(([u,d])=>esc(nm(u))+": "+(d>0?"+":"")+d).join("<br>");
   const v=await choose("Пересчитать "+ch.length+" записей?",lines.replace(/<br>/g," · ")+(skip.length?" · не нашлось в базе: "+skip.length+" (останутся как есть)":""),[{v:1,html:"<b>Пересчитать</b>"},{v:0,html:"Отмена"}]);if(!v)return;
-  for(const c of ch)await S.db.collection("feed").doc(c.f.id).update({pts:c.np,rc:1,pts0:c.f.pts}).catch(err);
+  for(const c of ch)await S.db.collection("feed").doc(c.f.id).update({pts:c.np,rc:FV,rcf:FIX(),...(c.f.pts0==null?{pts0:c.f.pts}:{})}).catch(err);
   toast("Пересчитано: "+ch.length);schedule()});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
   for(let i=0;i<n;i++){let cond;for(let t=0;t<20;t++){cond={tags:Math.random()<.85?[rnd(genres)]:[],h:Math.random()<.6?Math.floor(Math.random()*5):null,y:Math.random()<.4?Math.floor(Math.random()*P.YEARS.length):null,mc:Math.random()<.3?[50+Math.floor(Math.random()*35),100]:null,dev:null,custom:null};if(countFor(cond)>=3)break}
