@@ -316,7 +316,7 @@ async function draw(){
  if(!gold&&!normal.length){if(golds.length){gold=true;why="мешок пуст"}else return toast(S.cards.some(c=>c.status==="bag"&&c.author===S.me)?"В мешке только твои открытки — свои вытянуть нельзя, нужны открытки других":"В мешке нет открыток — подожди, пока друзья подкинут")}
  if((ticket||pity)&&!golds.length)toast("Золотых открыток в запасе нет — тянем обычную");
  for(const c of (gold?golds:normal)){if(await takeCard(c)){
-  const p=clone(me());p.card={id:c.id,author:c.author,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""};p.phase="card";p.turnNeg=[];p.turnOrd=0;
+  const p=clone(me());p.card={id:c.id,author:c.author,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""};p.phase="card";p.turnNeg=[];p.turnOrd=0;p.rerolls=maxRR();
   if(c.golden){p.sinceGold=0;if(ticket)take(p,"goldticket")}else p.sinceGold=(p.sinceGold||0)+1;
   await savePlayer(p);addFeed({uid:S.me,b:c.author,msg:c.golden?"{a} вытягивает ЗОЛОТУЮ открытку"+(why?" ("+why+")":""):"{a} вытягивает открытку от {b}"});return}}
  toast("Открытку перехватили прямо из-под носа, попробуй ещё");
@@ -338,12 +338,22 @@ async function roll(reroll){
   for(const f of ["f","dev","y","h","tags","cat","fx"]){if(list.length)break;if(F[f]==null)continue;delete F[f];relaxed.push(f);list=pool.filter(g=>match(g,F))}}
  if(!list.length)return toast("Даже Дед Мороз ничего не нашёл — напиши судье");
  const pick=rnd(list);
- await snowfall(list,pick,relaxed,chestHit);
- p=Object.assign(clone(me()),{eff:p.eff,catsUsed:p.catsUsed});
  const garl=p.game&&p.game.garland;
- p.game={...gameObj(pick),at:now(),garland:reroll?garl||0:(p.pendingGarland||0)};delete p.pendingGarland;p.phase="play";
+ if(p.rerolls==null)p.rerolls=maxRR();
+ p.game={...gameObj(pick),at:now(),garland:reroll?garl||0:(p.pendingGarland||0),rf:{F,relaxed,chest:chestHit},seen:[pick.n]};delete p.pendingGarland;p.phase="play";
  await savePlayer(p);addFeed({uid:S.me,msg:(chestHit?"Мешок с хламом! ":"")+"{a} получает игру «"+pick.n+"»"});
+ await snowfall(list,pick,relaxed,chestHit);
 }
+const maxRR=()=>Math.max(0,Math.min(9,S.config.rerolls==null?2:+S.config.rerolls));
+function rerollList(p){const g=p.game;if(!g||!g.rf)return[];const played=new Set([...(p.played||[]),...(g.seen||[])].map(norm));const pool=G.filter(x=>!played.has(norm(x.n)));
+ return g.rf.chest?pool.filter(x=>x.h>=4&&x.h<=30):pool.filter(x=>match(x,g.rf.F))}
+const canReroll=p=>!!(p&&p.phase==="play"&&p.game&&p.game.rf&&!p.game.movie&&(p.rerolls||0)>0);
+async function doReroll(){/*возвращает {list,pick} или null*/
+ if(!guard()||!S.gamesReady)return null;const p=clone(me());if(!canReroll(p))return null;
+ const list=rerollList(p);if(!list.length){toast("Больше нечего перебросить — других подходящих игр нет");return null}
+ const old=p.game.n,pick=rnd(list);
+ p.game={...p.game,...gameObj(pick),at:now(),seen:[...(p.game.seen||[]),pick.n]};p.rerolls=(p.rerolls||0)-1;
+ await savePlayer(p);addFeed({uid:S.me,msg:"{a} перебрасывает «"+old+"» и получает «"+pick.n+"»"});return{list,pick}}
 const isManual=c=>!!(c&&(c.golden||(c.cond&&c.cond.custom)));
 async function pickGolden(g){/*ручной выбор: золотая или свой жанр*/
  if(!guard())return;const p=clone(me());
@@ -544,19 +554,38 @@ function choose(title,sub,opts){return new Promise(res=>{
  const h=e=>{const b=e.target.closest("[data-i]");if(b)done(opts[+b.dataset.i].v)};const c=()=>res(null);
  dlgBody.addEventListener("click",h);dlg.addEventListener("cancel",c,{once:true});
 })}
+function snowCanvas(cv){const x=cv.getContext("2d");let W,H;const fit=()=>{W=cv.width=cv.clientWidth||520;H=cv.height=cv.clientHeight||340};fit();
+ const F=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2.2+.5,s:Math.random()*.7+.25,a:Math.random()*6}));
+ const tick=t=>{if(!cv.isConnected)return;x.clearRect(0,0,W,H);for(const f of F){f.y+=f.s*(1+f.r*.4);f.x+=Math.sin(t/1400+f.a)*.35;if(f.y>H+4){f.y=-4;f.x=Math.random()*W}x.globalAlpha=.35+f.r*.22;x.fillStyle="#fff";x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()}x.globalAlpha=1;requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+function prefetchCover(n){if(!S.http||COV[n])return;COV[n]=api("GET","cover?name="+encodeURIComponent(n)).then(c=>{COV[n]=c;return c}).catch(()=>{COV[n]={};return {}})}
+function sfRun(box,list,pick){return new Promise(done=>{
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;prefetchCover(pick.n);
+ box.className="sf2";box.innerHTML=`<canvas class="sn"></canvas><div class="glow"></div><div class="tick"></div><canvas class="sp" width="640" height="340"></canvas>`;
+ snowCanvas(box.querySelector(".sn"));
+ const W=box.clientWidth||520;
+ [...list].sort(()=>Math.random()-.5).slice(0,22).forEach((g,i)=>{const z=Math.random();const f=document.createElement("div");f.className="gf";f.textContent=g.n;
+  f.style.cssText=`--x:${Math.round(Math.random()*Math.max(40,W-160))}px;--fs:${(12+z*8).toFixed(1)}px;--bl:${((1-z)*1.6).toFixed(2)}px;--o:${(.45+z*.55).toFixed(2)};--bg:${(.05+z*.1).toFixed(2)};--d:${(4.4-z*1.7).toFixed(2)}s;--dl:${(i*.09).toFixed(2)}s;--sw:${(1.8+Math.random()*1.4).toFixed(2)}s;z-index:${1+Math.round(z*3)}`;box.append(f)});
+ const show=()=>{box.classList.add("won");const w=document.createElement("div");w.className="wcard";w.innerHTML=`<div class="wcov" data-cover="${esc(pick.n)}"><span>❄</span></div><div class="wtx"><b>${esc(pick.n)}</b><small>${pick.y||"?"} · ${fmtH(pick.h)} по HLTB</small></div>`;box.append(w);loadCovers();requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("show")));if(!reduce)setTimeout(()=>{const cv=box.querySelector(".sp");if(cv)sparkle(cv,"g")},250);setTimeout(done,450)};
+ if(reduce)return show();
+ setTimeout(()=>{if(!box.isConnected)return done();box.classList.add("focus");const t=box.querySelector(".tick");t.classList.add("on");let d=55;
+  const step=()=>{if(!box.isConnected)return done();const last=d>320;const g=last?pick:rnd(list);t.innerHTML=`<span>${esc(g.n)}</span>`;if(last){setTimeout(()=>{t.classList.remove("on");show()},380);return}d*=1.17;setTimeout(step,d)};step()},1200);
+})}
 function snowfall(list,pick,relaxed,chest){return new Promise(res=>{
  const RL={f:"известность",dev:"студию",y:"годы",h:"длительность",tags:"теги",cat:"категорию",fx:"условия эффектов"};
- openDlg(`<h2>${chest?"Мешок с хламом!":"Снегопад"}</h2><p class="muted">Подходящих игр: ${list.length}${relaxed.length?" · Дед Мороз ослабил: "+relaxed.map(r=>RL[r]).join(", "):""}</p><div class="snowfall" id="sf"></div><div class="acts" style="justify-content:flex-end"><button class="btn" id="sfOk" hidden>Принять подарок</button></div>`);
- const box=$("#sf");const W=box.clientWidth||520;
- [...list].sort(()=>Math.random()-.5).slice(0,18).forEach((g,i)=>{const f=document.createElement("div");f.className="flake";f.textContent=g.n;f.style.left=Math.max(0,Math.random()*(W-200))+"px";f.style.animationDuration=(2.2+Math.random()*1.6)+"s";f.style.animationDelay=(i*.12)+"s";f.style.setProperty("--r",(Math.random()*30-15)+"deg");box.append(f)});
- const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
- setTimeout(()=>{const w=document.createElement("div");w.className="winner";w.innerHTML=`${esc(pick.n)}<div style="font:500 15px 'Roboto Condensed';text-transform:none;margin-top:6px">${pick.y} · ${fmtH(pick.h)} по HLTB</div>`;box.append(w);requestAnimationFrame(()=>w.classList.add("show"));const ok=$("#sfOk");ok.hidden=false;ok.onclick=()=>{closeDlg();res()}},reduce?100:3300);
- dlg.addEventListener("cancel",()=>res(),{once:true});
+ openDlg(`<h2>${chest?"Мешок с хламом!":"Снегопад"}</h2><p class="muted" id="sfInfo"></p><div id="sf"></div><div class="acts" style="justify-content:flex-end"><button class="btn ghost" id="sfRe" style="visibility:hidden">Перебросить</button><button class="btn" id="sfOk" style="visibility:hidden">Принять подарок</button></div>`);
+ const info=(l)=>{$("#sfInfo").textContent="Подходящих игр: "+l.length+(relaxed.length?" · Дед Мороз ослабил: "+relaxed.map(r=>RL[r]).join(", "):"")};
+ const vis=(el,on)=>{el.style.visibility=on?"visible":"hidden";el.disabled=!on};
+ const btns=()=>{const p=me();const re=$("#sfRe"),ok=$("#sfOk");if(!re)return;vis(ok,true);re.textContent="Перебросить ("+((p&&p.rerolls)||0)+")";re.hidden=!canReroll(p);vis(re,canReroll(p))};
+ const run=(l,pk)=>{info(l);vis($("#sfOk"),false);vis($("#sfRe"),false);sfRun($("#sf"),l,pk).then(btns)};
+ run(list,pick);
+ $("#sfOk").onclick=()=>{closeDlg();res()};
+ $("#sfRe").onclick=async()=>{const re=$("#sfRe");re.disabled=true;const r=await doReroll();if(!r)return btns();if(dlg.open)run(r.list,r.pick)};
+ dlg.addEventListener("close",()=>res(),{once:true});
 })}
 function crackerSVG(t){
  const src=IMGOK["cracker-"+t]?`img/cracker-${t}.png`:null;
- if(src)return `<div class="cr2" id="cr" role="button" tabindex="0" aria-label="Открыть хлопушку"><div class="rays"></div><div class="flash"></div><img class="h l" src="${src}" alt=""><img class="h r" src="${src}" alt=""><canvas class="spark" width="640" height="320"></canvas><div class="hint">нажми, чтобы открыть</div></div>`;
- const c=CR[t].c;return `<div class="cr2" id="cr" role="button" tabindex="0"><div class="rays"></div><div class="flash"></div><svg class="h l" viewBox="0 0 240 90"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="160" height="40" rx="6" fill="${c}"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></svg><svg class="h r" viewBox="0 0 240 90"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="160" height="40" rx="6" fill="${c}"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></svg><canvas class="spark" width="640" height="320"></canvas><div class="hint">нажми, чтобы открыть</div></div>`}
+ if(src)return `<div class="cr2" id="cr" role="button" tabindex="0" aria-label="Открыть хлопушку"><div class="rays"></div><div class="flash"></div><img class="h l" src="${src}" alt=""><img class="h r" src="${src}" alt=""><div class="ring"></div><div class="hint">нажми, чтобы открыть</div></div>`;
+ const c=CR[t].c;return `<div class="cr2" id="cr" role="button" tabindex="0"><div class="rays"></div><div class="flash"></div><svg class="h l" viewBox="0 0 240 90"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="160" height="40" rx="6" fill="${c}"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></svg><svg class="h r" viewBox="0 0 240 90"><path d="M10 25l30 10v20l-30 10z" fill="${c}"/><rect x="40" y="25" width="160" height="40" rx="6" fill="${c}"/><path d="M230 25l-30 10v20l30 10z" fill="${c}"/></svg><div class="ring"></div><div class="hint">нажми, чтобы открыть</div></div>`}
 function sparkle(cv,t){
  const x=cv.getContext("2d"),W=cv.width,H=cv.height;const pal=t==="v"?["#b8f06a","#7bd14a","#e8ffd0"]:t==="g"?["#fff3c4","#f3d58f","#ffd56b","#ffffff"]:["#fff3c4","#f3d58f","#ffffff","#ffb3a8"];
  const P=Array.from({length:70},()=>{const a=Math.random()*Math.PI*2,s=Math.random()*5+2;return{x:W/2,y:H/2,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2.5,r:Math.random()*3+1.5,c:pal[Math.floor(Math.random()*pal.length)],rot:Math.random()*6,life:1,star:Math.random()<.55}});
@@ -568,11 +597,35 @@ function sparkle(cv,t){
   x.globalAlpha=1;x.shadowBlur=0;if(k<1)requestAnimationFrame(tick);else x.clearRect(0,0,W,H)};
  requestAnimationFrame(tick);
 }
+function crackPop(cr,t){
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(reduce){cr.classList.add("pop","done");return}
+ cr.classList.add("tug");
+ setTimeout(()=>{cr.classList.remove("tug");cr.classList.add("pop");
+  const l=cr.querySelector(".h.l"),r=cr.querySelector(".h.r");
+  const fly=(el,s)=>el&&el.animate([{transform:"translate(-50%,-50%) rotate(0)",opacity:1},{transform:`translate(calc(-50% + ${s*95}px),-78%) rotate(${s*22}deg)`,opacity:1,offset:.3},{transform:`translate(calc(-50% + ${s*170}px),40%) rotate(${s*75}deg)`,opacity:0}],{duration:1150,easing:"cubic-bezier(.25,.55,.45,1)",fill:"forwards"});
+  fly(l,-1);fly(r,1);
+  const b=cr.getBoundingClientRect();confetti(t,b.left+b.width/2,b.top+b.height/2);
+  setTimeout(()=>cr.classList.add("done"),350)},420)}
+function confetti(t,ox,oy){
+ const cv=document.createElement("canvas");cv.className="confetti";(dlg.open?dlg:document.body).append(cv);
+ const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext("2d");x.scale(dpr,dpr);
+ const pal=t==="v"?["#9be15d","#5fbf3a","#d7ff9e","#8a5cc4","#c9a7ff"]:t==="g"?["#ffd56b","#f3c14b","#fff1c2","#ffffff","#e8a93a"]:["#e5484d","#f3d58f","#ffffff","#3fa86b","#ffd56b"];
+ const N=innerWidth<600?110:170;
+ const P=Array.from({length:N},(_,i)=>{const side=i%2?1:-1;const a=-Math.PI/2+side*(Math.random()*.9+.15);const s=Math.random()*9+7;
+  return{x:ox+side*10,y:oy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,w:Math.random()*6+6,h:Math.random()*4+4,rot:Math.random()*6,vr:(Math.random()-.5)*.3,fl:Math.random()*6,vf:Math.random()*.2+.1,c:pal[i%pal.length],round:Math.random()<.2,sw:Math.random()*6}});
+ const t0=performance.now();
+ const tick=now=>{const e=(now-t0)/1000;x.clearRect(0,0,W,H);let alive=0;
+  for(const p of P){p.vx*=.975;p.vy=p.vy*.975+.32;if(p.vy>2.6)p.vy=2.6;p.x+=p.vx+Math.sin(e*4+p.sw)*.7;p.y+=p.vy;p.rot+=p.vr;p.fl+=p.vf;
+   if(p.y>H+20)continue;alive++;x.globalAlpha=e>3.2?Math.max(0,1-(e-3.2)/.8):1;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.rot);
+   if(p.round){x.beginPath();x.arc(0,0,p.h/1.6,0,7);x.fill()}else{x.scale(1,Math.cos(p.fl));x.fillRect(-p.w/2,-p.h/2,p.w,p.h)}x.restore()}
+  if(alive&&e<4)requestAnimationFrame(tick);else cv.remove()};
+ requestAnimationFrame(tick)}
 function crackerDlg(t,k,special,vile,msg){
  const body=special?`<div class="bigef"><span class="kind" style="--c:var(--judge)">Судейские эльфы</span><h2>${esc(special[0])}</h2><p>${esc(special[1])}</p></div>`:
   `<div class="bigef"><div class="medwrap">${med(k)}</div><span class="kind" style="--c:${CATC[E[k].c]}">${P.CAT_1[E[k].c]}</span><h2>${esc(E[k].n)}</h2><p>${esc(E[k].d)}</p>${msg?`<p><b>${esc(msg)}</b></p>`:""}</div>`;
  openDlg(`<div class="lab" style="text-align:center">${({n:"Обычная хлопушка",g:"Подарочная хлопушка",v:"Чахликова хлопушка"})[t]}</div>${crackerSVG(t)}<div class="reveal">${body}<div class="acts" style="justify-content:center">${vile?`<button class="btn" id="vThrow">Выбрать цель</button>`:`<button class="btn" data-close>Дальше</button>`}</div></div>`);
- const cr=$("#cr");let popped=false;const pop=()=>{if(popped)return;popped=true;cr.classList.add("pop");const cv=cr.querySelector(".spark");if(cv&&!matchMedia("(prefers-reduced-motion: reduce)").matches)sparkle(cv,t)};cr.onclick=pop;cr.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")pop()};setTimeout(pop,1100);
+ const cr=$("#cr");let popped=false;const pop=()=>{if(popped)return;popped=true;crackPop(cr,t)};cr.onclick=pop;cr.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")pop()};setTimeout(pop,1700);
  const vt=$("#vThrow");if(vt)vt.onclick=()=>throwVile(k);
 }
 function showResult(res,ann,g){
@@ -667,7 +720,7 @@ function gameBlock(p,mine){
 const UI={q:"",manual:false};
 function actionBlock(p){
  const c=p.cr||{};let h=`<div class="acts">`;
- if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}`;
+ if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}${canReroll(p)?`<button class="btn ghost" id="aRe">Реролл (${p.rerolls})</button>`:""}`;
  if(p.phase==="card"&&p.card&&!p.card.golden&&!isManual(p.card))h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
  if(p.phase==="idle"){
   ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
@@ -749,7 +802,7 @@ function renderAdm(){
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
- <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
+ <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Рероллов на открытку</h3><input type="number" id="aRR" min="0" max="9" value="${esc(maxRR())}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Новое значение действует со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
  <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
  <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
@@ -808,7 +861,7 @@ function render(){
 }
 function bindView(){
  const on=(sel,f)=>{const el=$(sel);if(el)el.onclick=f};
- on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aDone",completeForm);
+ on("#join",join);on("#aDraw",draw);on("#aRoll",()=>roll(false));on("#aRe",async()=>{const p=me();const n=p&&p.game&&p.game.n;const r=await doReroll();if(r)snowfall(r.list,r.pick,[],false)});on("#aDone",completeForm);
  on("#aDrop",async()=>{const p=me();const mx=maxOf(p,p.game);const ok=await choose("Дропнуть игру?","Дроп можно только после часа игры. Потеряешь 25% от максимума ("+Math.round(mx*.25)+") с учётом эффектов и получишь случайное наказание.",[{v:1,html:"<b>Да, дропаю</b>"},{v:0,html:"Нет, ещё поиграю"}]);if(ok)dropGame()});
  const ai=$("#avIn");if(ai)ai.onchange=()=>uploadAvatar(ai.files[0],$("#aP").value);
  on("#avDel",()=>{const i=$("#aP").value;if(!i||!S.av[i])return;S.db.collection("avatars").doc(i).delete().catch(err);delete S.av[i];schedule()});
@@ -826,7 +879,7 @@ function bindView(){
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
- on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
+ on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({rerolls:Math.max(0,Math.min(9,Math.round(+$("#aRR").value||0))),goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  [["#aP","p"],["#aEff","e"],["#aCr","c"],["#aGl","g"]].forEach(([s,k])=>{const el=$(s);if(el){if(ADM[k]&&k!=="p"&&k!=="e")el.value=ADM[k];el.onchange=()=>{ADM[k]=el.value}}});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;

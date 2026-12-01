@@ -342,6 +342,48 @@ dialog .parch::before{filter:none}
 .wheelbox .tag{background:rgba(255,255,255,.7)}
 .parch .muted,.parch .lab{color:#55402a}.parch .lab{opacity:1}.cond{background:rgba(255,250,238,.75)!important}.tag{background:rgba(255,250,238,.8)!important;color:#2a1a0e}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* v10 снегопад игр */
+.sf2{position:relative;height:340px;overflow:hidden;border-radius:12px;margin-top:10px;background:radial-gradient(120% 85% at 50% 0%,#2d4a82 0%,#14254f 55%,#0a1230 100%);box-shadow:inset 0 0 50px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.12)}
+.sf2 canvas.sn,.sf2 canvas.sp{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sf2 canvas.sp{z-index:9}
+.gf{position:absolute;top:-44px;left:var(--x);white-space:nowrap;max-width:70%;overflow:hidden;text-overflow:ellipsis;font:700 var(--fs) "Roboto Condensed",sans-serif;color:#eef5ff;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,var(--bg));border:1px solid rgba(255,255,255,.28);text-shadow:0 1px 8px rgba(130,180,255,.7);filter:blur(var(--bl));opacity:var(--o);animation:gfall var(--d) cubic-bezier(.35,.1,.6,1) var(--dl) forwards,gsway var(--sw) ease-in-out infinite alternate;transition:opacity .6s,filter .6s}
+@keyframes gfall{to{translate:0 440px}}
+@keyframes gsway{from{rotate:-5deg;margin-left:-16px}to{rotate:5deg;margin-left:16px}}
+.sf2.focus .gf{opacity:calc(var(--o)*.22);filter:blur(calc(var(--bl) + 1.5px))}
+.sf2 .tick{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);width:min(86%,460px);padding:16px 20px;text-align:center;border-radius:12px;background:rgba(8,18,46,.78);border:1px solid rgba(255,255,255,.3);box-shadow:0 0 34px rgba(140,190,255,.4),inset 0 0 18px rgba(140,190,255,.15);color:#fff;font:800 22px "Roboto Condensed",sans-serif;text-transform:uppercase;opacity:0;transition:opacity .3s;overflow:hidden}
+.sf2 .tick span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:tk .1s ease-out}
+@keyframes tk{from{transform:translateY(-70%);opacity:.15}}
+.sf2 .tick.on{opacity:1}
+.sf2 .glow{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,150,.2) 0 7deg,transparent 7deg 18deg);-webkit-mask:radial-gradient(closest-side,#000 20%,transparent);mask:radial-gradient(closest-side,#000 20%,transparent);opacity:0;transition:opacity .8s;animation:spin 22s linear infinite;z-index:5}
+.sf2.won .glow{opacity:1}
+.wcard{position:absolute;left:50%;top:50%;z-index:8;transform:translate(-50%,-50%) scale(.3);opacity:0;display:flex;gap:16px;align-items:center;width:max-content;max-width:90%;padding:12px 18px 12px 12px;border-radius:14px;background:linear-gradient(180deg,#f8e4aa,#cf9d43);color:var(--ink);box-shadow:0 0 0 3px rgba(255,255,255,.55),0 0 70px var(--gold),0 14px 30px rgba(0,0,0,.5);transition:transform .7s cubic-bezier(.2,1.6,.4,1),opacity .35s}
+.wcard.show{transform:translate(-50%,-50%) scale(1);opacity:1}
+.wcov{position:relative;width:96px;aspect-ratio:2/3;flex:none;border-radius:8px;overflow:hidden;background:linear-gradient(#20345f,#0c1634);box-shadow:0 4px 14px rgba(0,0,0,.5);display:grid;place-items:center;color:#cfe0ff;font-size:34px}
+.wcov .covimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wtx{min-width:0}
+.wtx b{display:block;font:800 24px/1.1 "Roboto Condensed",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.wtx small{display:block;margin-top:8px;font:600 15px "Roboto Condensed",sans-serif;opacity:.85}
+@media(max-width:600px){.sf2{height:300px}.wcov{width:70px}.wtx b{font-size:19px}.sf2 .tick{font-size:18px}}
+
+/* v10 хлопушка */
+.cr2 .h.l{clip-path:polygon(0 0,50% 0,47% 14%,53% 28%,47% 42%,53% 56%,47% 70%,53% 84%,50% 100%,0 100%)}
+.cr2 .h.r{clip-path:polygon(50% 0,100% 0,100% 100%,50% 100%,53% 84%,47% 70%,53% 56%,47% 42%,53% 28%,47% 14%)}
+.cr2:hover .h{animation-duration:.9s}
+.cr2.tug .h{animation:none;transition:transform .4s cubic-bezier(.5,0,.8,.4)}
+.cr2.tug .h.l{transform:translate(calc(-50% - 9px),-50%) rotate(-2deg);animation:tugl .08s linear infinite alternate}
+.cr2.tug .h.r{transform:translate(calc(-50% + 9px),-50%) rotate(2deg);animation:tugr .08s linear infinite alternate}
+@keyframes tugl{from{translate:-4px 1px}to{translate:-10px -1px}}
+@keyframes tugr{from{translate:4px -1px}to{translate:10px 1px}}
+.cr2.pop .h.l,.cr2.pop .h.r{transition:none;opacity:1}
+.cr2 .ring{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px;border-radius:50%;border:4px solid rgba(255,244,210,.95);box-shadow:0 0 24px rgba(255,220,140,.9);opacity:0;pointer-events:none}
+.cr2.pop .ring{animation:ring .7s cubic-bezier(.15,.7,.3,1) forwards}
+@keyframes ring{0%{opacity:1;transform:scale(.2);border-width:10px}100%{opacity:0;transform:scale(4);border-width:1px}}
+.cr2.pop .flash{animation:flash .6s ease-out forwards}
+.cr2+.reveal{transition:opacity .45s .35s,transform .6s .35s cubic-bezier(.2,1.4,.4,1)}
+.cr2.pop~.reveal .med{animation:medpop .8s .35s cubic-bezier(.2,1.7,.4,1) both}
+.cr2.done .rays{opacity:1}
+canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
 </style>
 </head>
 <body>
