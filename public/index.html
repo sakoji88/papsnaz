@@ -394,6 +394,15 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 
 .stage video.ava.lg{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:12px;filter:none;z-index:1}
 video.ava{pointer-events:none}
+
+/* ===== v11: новая рамка (лапник) ===== */
+.board{--bt:calc(var(--bw)*240/1254*var(--k));--bs:calc(var(--bw)*182/1254*var(--k));--bb:calc(var(--bw)*180/1254*var(--k));
+ --ps:calc(var(--bw)*92/1254*var(--k));--pb:calc(var(--bw)*68/1254*var(--k));
+ border-width:var(--bt) var(--ps) var(--pb)!important}
+.board::after{z-index:3!important;top:calc(var(--bt) * -1)!important;left:calc(var(--ps) * -1)!important;right:calc(var(--ps) * -1)!important;bottom:calc(var(--pb) * -1)!important;
+ border-width:var(--bt) var(--bs) var(--bb)!important;border-image:url(img/frame2.webp) 240 182 180 182 / var(--bt) var(--bs) var(--bb) var(--bs) / 0 stretch round!important}
+.board::before{top:calc(var(--bt) * -.22)!important;bottom:calc(var(--pb) * -.3)!important;left:calc(var(--ps) * -.12)!important;right:calc(var(--ps) * -.12)!important}
+.shelf{margin-bottom:0!important;padding-left:calc(var(--bs) - var(--ps))!important;padding-right:calc(var(--bs) - var(--ps))!important;padding-bottom:calc(var(--pb) * .4)!important}
 </style>
 </head>
 <body>
