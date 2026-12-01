@@ -433,6 +433,24 @@ video.ava{pointer-events:none}
 .pdet .divider + .lab + p.muted{font-style:italic;text-align:center;opacity:.8;margin:4px 0}
 /* гвоздики */
 .parch::after{background:url(img/nail.webp) 0 0/18px 18px no-repeat,url(img/nail.webp) 100% 0/18px 18px no-repeat,url(img/nail.webp) 0 100%/18px 18px no-repeat,url(img/nail.webp) 100% 100%/18px 18px no-repeat!important;inset:7px!important}
+
+/* ===== v13: кнопка «Начать» ===== */
+.startbtn{position:relative;isolation:isolate;min-width:290px;height:66px;min-height:0;padding:0 54px;border:0;color:#f8e7bd;font:800 25px "Roboto Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 12px rgba(255,200,110,.45),0 2px 2px rgba(0,0,0,.7);cursor:pointer;
+ background:linear-gradient(180deg,#fbe6a6 0%,#d6a548 35%,#8a5f22 70%,#e2b65c 100%)!important;box-shadow:none!important;
+ clip-path:polygon(24px 0,calc(100% - 24px) 0,100% 50%,calc(100% - 24px) 100%,24px 100%,0 50%)!important;
+ filter:drop-shadow(0 10px 18px rgba(0,0,0,.6));transition:transform .25s,filter .25s}
+.startbtn::before,.startbtn::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.startbtn::before{inset:3px;background:#1a0d07;clip-path:polygon(22.9px 0,calc(100% - 22.9px) 0,100% 50%,calc(100% - 22.9px) 100%,22.9px 100%,0 50%)}
+.startbtn::after{inset:6px;clip-path:polygon(21.8px 0,calc(100% - 21.8px) 0,100% 50%,calc(100% - 21.8px) 100%,21.8px 100%,0 50%);
+ background:linear-gradient(105deg,transparent 30%,rgba(255,235,190,.28) 45%,transparent 60%) -150% 0/250% 100% no-repeat,
+ linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%),
+ radial-gradient(ellipse 80% 120% at 50% 110%,#a3242c,#6e141b 55%,#3e0a0e 100%);
+ box-shadow:inset 0 0 0 1px rgba(246,212,140,.55);transition:background-position .9s ease}
+.startbtn:hover:not([disabled]){transform:translateY(-2px) scale(1.03);filter:drop-shadow(0 14px 22px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(240,190,90,.35))}
+.startbtn:hover:not([disabled])::after{background-position:150% 0,0 0,0 0}
+.startbtn:active:not([disabled]){transform:translateY(1px) scale(.99)}
+.startbtn[disabled]{opacity:1;cursor:default;color:#cdb991;letter-spacing:.12em;font-size:20px}
+.startbtn[disabled]::after{filter:saturate(.35) brightness(.8)}
 </style>
 </head>
 <body>
