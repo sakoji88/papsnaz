@@ -129,7 +129,9 @@ function burst(){return new Promise(res=>{
    x.globalAlpha=f.a*(1-Math.max(0,k-.75)/.25);const rg=x.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r);rg.addColorStop(0,"rgba(255,255,255,1)");rg.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=rg;x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill()}
   x.globalAlpha=1;
   if(k>.5&&!revealed){revealed=true;intro.classList.add("gone")}
-  if(k<1)requestAnimationFrame(tick);else{c.hidden=true;intro.hidden=true;res()}};
+  if(k<1&&!done)requestAnimationFrame(tick);else fin()};
+ let done=false;const fin=()=>{if(done)return;done=true;intro.classList.add("gone");c.hidden=true;setTimeout(()=>{intro.hidden=true},400);res()};
+ setTimeout(fin,T+600);
  requestAnimationFrame(tick);
 })}
 function introGate(meInfo){return new Promise(res=>{
