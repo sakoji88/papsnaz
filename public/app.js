@@ -291,7 +291,7 @@ async function join(){if(!guard())return;await savePlayer(newPlayer());addFeed({
 async function putCard(card){
  if(!guard())return false;
  await S.db.collection("cards").add({author:S.me,ts:now(),status:"bag",takenBy:null,...card}).catch(err);
- const p=me();if(p&&p.owed>0){const q=clone(p);q.owed--;await savePlayer(q)}
+ const p=me();if(p&&p.owed>0&&!card.golden){const q=clone(p);q.owed--;await savePlayer(q)}
  addFeed({uid:S.me,msg:card.golden?"{a} подкладывает в мешок золотую открытку":"{a} кладёт в мешок открытку"});
  toast("Открытка в мешке!");return true;
 }
@@ -710,6 +710,7 @@ function renderAdm(){
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}">${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
+ ${S.http?`<div class="divider"></div><h3>Сброс для тестов</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Обнуляет прогресс всех участников, ленту, лапки, хлопушки, эффекты и обычные открытки. Остаются: участники и их ники, спрайты, наказания, награды, настройки и все золотые открытки (вернутся в запас).</p><button class="btn ghost sm" id="aReset2">Полный сброс</button>`:""}
  <div class="divider"></div><h3>Открытки в мешке (${bag.length})</h3><div class="hist">${bag.map(c=>`<div class="hi"><div><b>${esc(nm(c.author))}</b>: ${c.golden?"золотая — "+esc(c.task):condRows(c.cond).map(r=>esc(r[1])).join(" · ")}</div><button class="btn ghost sm" data-delc="${esc(c.id)}">Убрать</button></div>`).join("")||`<p class="muted">Пусто</p>`}</div></div></div>`;
 }
 async function judgeCracker(eff){
@@ -764,6 +765,7 @@ function bindView(){
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
  on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
+ on("#aReset2",async()=>{const ok=await choose("Полный сброс?","Весь прогресс, лента и обычные открытки будут удалены без возможности вернуть. Участники, спрайты, наказания и золотые открытки останутся.",[{v:1,html:"<b>Да, сбросить всё</b>"},{v:0,html:"Отмена"}]);if(!ok)return;try{const r=await api("POST","reset");toast("Сброшено. Участников: "+r.players);S.db.poll&&S.db.poll()}catch(e){toast(e.message)}});
  on("#aNickOk",async()=>{const i=$("#aP").value,n=$("#aNick").value.trim();if(!i||!n)return toast("Выбери участника и впиши ник");try{const r=await api("POST","rename",{uid:i,name:n});S.names[i]=r.name;$("#aNick").value="";toast("Ник изменён: "+r.name+". Входить теперь под новым ником, пароль тот же");schedule()}catch(e){toast(e.message)}});
  on("#aGive",()=>{const i=$("#aP").value,v=Math.round(+$("#aPts").value||0);if(!i||!v)return;addFeed({uid:i,pts:v,msg:"Судья: {a} "+(v>0?"получает":"теряет")+" лапки"+($("#aWhy").value?" — "+$("#aWhy").value.slice(0,80):"")});toast("Готово")});
  on("#aEffOk",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"give",key:$("#aEff").value});addFeed({uid:i,msg:"Судья выдаёт {a} эффект «"+E[$("#aEff").value].n+"»"});toast("Отправлено")});
@@ -782,7 +784,7 @@ document.addEventListener("click",e=>{
  if(b=t.closest("[data-mode]")){BLD.mode=b.dataset.mode;return render()}
  if(b=t.closest("[data-tag]")){const v=b.dataset.tag;BLD.tags=BLD.tags.includes(v)?BLD.tags.filter(x=>x!==v):[...BLD.tags,v].slice(0,3);return render()}
  if(b=t.closest("[data-k]")){BLD[b.dataset.k]=b.dataset.v===""?null:+b.dataset.v;return render()}
- if(b=t.closest("[data-delc]")){S.db.collection("cards").doc(b.dataset.delc).delete().then(async()=>{const c=S.cards.find(x=>x.id===b.dataset.delc);if(c&&c.author===S.me&&me()){const q=clone(me());q.owed=(q.owed||0)+1;await savePlayer(q)}}).catch(err);return}
+ if(b=t.closest("[data-delc]")){S.db.collection("cards").doc(b.dataset.delc).delete().then(async()=>{const c=S.cards.find(x=>x.id===b.dataset.delc);if(c&&c.author===S.me&&!c.golden&&me()){const q=clone(me());q.owed=(q.owed||0)+1;await savePlayer(q)}}).catch(err);return}
  if(b=t.closest("[data-delp]")){const a=[...(S.config.punish||[])];a.splice(+b.dataset.delp,1);saveConfig({punish:a});return}
 });
 addEventListener("hashchange",()=>{render();scrollTo({top:0})});

@@ -108,6 +108,21 @@ export async function handle(req, env, route) {
       return J({ acquired: r.meta.changes > 0 });
     }
 
+    if (route === "reset" && m === "POST") {
+      if (!me.admin) return J({ error: "Сброс доступен только судье" }, 403);
+      const ts = stamp();
+      const fresh = j => JSON.stringify({ joined: j.joined || Date.now(), phase: "idle", owed: 2, card: null, game: null, eff: [], cr: { n: 0, g: 0, v: 0 }, mini: [], streak: 0, done: 0, drops: 0, played: [], vile: [], turnNeg: [], catsUsed: [], turnOrd: 0, sinceGold: 0 });
+      const pl = await db.prepare("SELECT id,data FROM docs WHERE col='players' AND del=0").all();
+      const st = [
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col IN ('feed','inbox') AND del=0").bind(ts),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='cards' AND del=0 AND COALESCE(json_extract(data,'$.golden'),0)=0").bind(ts),
+        db.prepare("UPDATE docs SET data=json_set(data,'$.status','bag','$.takenBy',NULL),ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.golden')=1").bind(ts)
+      ];
+      for (const r of pl.results) { let d = {}; try { d = JSON.parse(r.data); } catch (e) {} st.push(db.prepare("UPDATE docs SET data=?,ts=? WHERE col='players' AND id=?").bind(fresh(d), ts, r.id)); }
+      await db.batch(st);
+      return J({ ok: true, players: pl.results.length });
+    }
+
     if (route === "rename" && m === "POST") {
       const b = await req.json();
       const target = b.uid ? String(b.uid) : me.uid;
