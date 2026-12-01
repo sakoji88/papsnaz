@@ -347,15 +347,16 @@ async function roll(reroll){
  await savePlayer(p);addFeed({uid:S.me,msg:(chestHit?"Мешок с хламом! ":"")+"{a} получает игру «"+pick.n+"»"});
  await snowfall(list,pick,relaxed,chestHit);
 }
-const maxRR=()=>Math.max(0,Math.min(9,S.config.rerolls==null?2:+S.config.rerolls));
+const maxRR=()=>{const v=S.config.rerolls;return v==null||+v<0?-1:Math.min(9,+v)};/* -1 = бесконечно */
+const rrLeft=p=>maxRR()<0||(p&&p.rerolls<0)?"∞":String((p&&p.rerolls)||0);
 function rerollList(p){const g=p.game;if(!g||!g.rf)return[];const played=new Set([...(p.played||[]),...(g.seen||[])].map(norm));const pool=G.filter(x=>!played.has(norm(x.n)));
  return g.rf.chest?pool.filter(x=>x.h>=4&&x.h<=30):pool.filter(x=>match(x,g.rf.F))}
-const canReroll=p=>!!(p&&p.phase==="play"&&p.game&&p.game.rf&&!p.game.movie&&(p.rerolls||0)>0);
+const canReroll=p=>!!(p&&p.phase==="play"&&p.game&&p.game.rf&&!p.game.movie&&(maxRR()<0||p.rerolls<0||(p.rerolls||0)>0));
 async function doReroll(){/*возвращает {list,pick} или null*/
  if(!guard()||!S.gamesReady)return null;const p=clone(me());if(!canReroll(p))return null;
  const list=rerollList(p);if(!list.length){toast("Больше нечего перебросить — других подходящих игр нет");return null}
  const old=p.game.n,pick=rnd(list);
- p.game={...p.game,...gameObj(pick),at:now(),seen:[...(p.game.seen||[]),pick.n]};p.rerolls=(p.rerolls||0)-1;
+ p.game={...p.game,...gameObj(pick),at:now(),seen:[...(p.game.seen||[]),pick.n]};if(maxRR()>=0&&p.rerolls>0)p.rerolls-=1;
  await savePlayer(p);addFeed({uid:S.me,msg:"{a} перебрасывает «"+old+"» и получает «"+pick.n+"»"});return{list,pick}}
 const isManual=c=>!!(c&&(c.golden||(c.cond&&c.cond.custom)));
 async function pickGolden(g){/*ручной выбор: золотая или свой жанр*/
@@ -578,7 +579,7 @@ function snowfall(list,pick,relaxed,chest){return new Promise(res=>{
  openDlg(`<h2>${chest?"Мешок с хламом!":"Снегопад"}</h2><p class="muted" id="sfInfo"></p><div id="sf"></div><div class="acts" style="justify-content:flex-end"><button class="btn ghost" id="sfRe" style="visibility:hidden">Перебросить</button><button class="btn" id="sfOk" style="visibility:hidden">Принять подарок</button></div>`);
  const info=(l)=>{$("#sfInfo").textContent="Подходящих игр: "+l.length+(relaxed.length?" · Дед Мороз ослабил: "+relaxed.map(r=>RL[r]).join(", "):"")};
  const vis=(el,on)=>{el.style.visibility=on?"visible":"hidden";el.disabled=!on};
- const btns=()=>{const p=me();const re=$("#sfRe"),ok=$("#sfOk");if(!re)return;vis(ok,true);re.textContent="Перебросить ("+((p&&p.rerolls)||0)+")";re.hidden=!canReroll(p);vis(re,canReroll(p))};
+ const btns=()=>{const p=me();const re=$("#sfRe"),ok=$("#sfOk");if(!re)return;vis(ok,true);re.textContent="Перебросить ("+rrLeft(p)+")";re.hidden=!canReroll(p);vis(re,canReroll(p))};
  const run=(l,pk)=>{info(l);vis($("#sfOk"),false);vis($("#sfRe"),false);sfRun($("#sf"),l,pk).then(btns)};
  run(list,pick);
  $("#sfOk").onclick=()=>{closeDlg();res()};
@@ -723,7 +724,7 @@ function gameBlock(p,mine){
 const UI={q:"",manual:false};
 function actionBlock(p){
  const c=p.cr||{};let h=`<div class="acts">`;
- if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}${canReroll(p)?`<button class="btn ghost" id="aRe">Реролл (${p.rerolls})</button>`:""}`;
+ if(p.phase==="play"&&p.game)h+=`<button class="btn" id="aDone">${p.game.movie?"Посмотрел":"Прошёл"}</button>${p.game.movie?"":`<button class="btn ghost" id="aDrop">Дроп</button>`}${canReroll(p)?`<button class="btn ghost" id="aRe">Реролл (${rrLeft(p)})</button>`:""}`;
  if(p.phase==="card"&&p.card&&!p.card.golden&&!isManual(p.card))h+=`<button class="btn" id="aRoll"${S.gamesReady?"":" disabled"}>Ролл!</button>`;
  if(p.phase==="idle"){
   ["n","g","v"].forEach(t=>{if(c[t])h+=`<button class="btn gold" data-crack="${t}">${crIcon(t).replace("<svg",'<svg width="30" height="20"')} Открыть (${c[t]})</button>`});
@@ -805,7 +806,7 @@ function renderAdm(){
  return `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
  <div class="parch"><h3>Наказания за дроп</h3><p class="muted">При дропе выпадает случайное из списка</p><ol>${(S.config.punish||[]).map((x,i)=>`<li>${esc(x)} <button class="btn ghost sm" data-delp="${i}">Убрать</button></li>`).join("")}</ol><div class="acts"><input type="text" id="aPun" maxlength="160" placeholder="Например: спеть «В лесу родилась ёлочка» в голосовом" value="${esc(ADM.pun)}"><button class="btn sm" id="aPunOk">Добавить</button></div>
  <div class="divider"></div><h3>Награды</h3><textarea id="aPrz" maxlength="600" placeholder="1 место — ...">${esc(S.config.prizes||"")}</textarea>
- <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Рероллов на открытку</h3><input type="number" id="aRR" min="0" max="9" value="${esc(maxRR())}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Новое значение действует со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
+ <div class="divider"></div><h3>Шанс золотой открытки, %</h3><input type="number" id="aGold" min="0" max="100" value="${esc(S.config.goldChance==null?10:S.config.goldChance)}" style="max-width:140px"><p class="muted" style="margin:4px 0 0;font-size:14px">После ${PITY} обычных открыток подряд золотая выпадает гарантированно.</p><div class="divider"></div><h3>Рероллов на открытку</h3><div class="acts" style="margin-top:0;align-items:center"><input type="number" id="aRR" min="0" max="9" value="${maxRR()<0?2:maxRR()}" style="max-width:100px"${maxRR()<0?" disabled":""}><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aRRinf"${maxRR()<0?" checked":""}> бесконечно</label></div><p class="muted" style="margin:4px 0 0;font-size:14px">Сколько раз можно перебросить выпавшую игру по одной открытке. Бесконечно — работает сразу у всех; число — со следующей открытки.</p><div class="divider"></div><h3>Ссылка на PickAGame</h3><input type="text" id="aPick" maxlength="200" value="${esc(S.config.pickUrl||"")}" placeholder="https://..."><div class="divider"></div><h3>Финал ивента</h3><div class="acts"><input type="date" id="aEnd" value="${esc(S.config.end||"")}" style="max-width:220px"><button class="btn sm" id="aSave">Сохранить настройки</button></div></div>
  <div class="parch"><h3>Судейская хлопушка</h3><p class="muted">Случайный судейский эффект или глобальное событие</p><div class="acts"><button class="btn gold" id="aJudge">Открыть</button></div>
  <div class="lab" style="margin-top:10px">Или запустить конкретное событие</div><div class="acts"><select id="aGl">${Object.keys(E).filter(k=>E[k].c==="glob").map(k=>`<option value="${k}">${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aGlOk">Запустить</button></div>
  ${gl.length?`<p>Сейчас идут: ${gl.map(g=>esc(E[g.k].n)+(g.k==="fever"?" ("+esc(P.CATS[g.cat].n)+")":"")+" до "+new Date(g.until).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})).join(", ")}</p>`:""}
@@ -882,7 +883,7 @@ function bindView(){
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
- on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({rerolls:Math.max(0,Math.min(9,Math.round(+$("#aRR").value||0))),goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
+ on("#aRRinf",()=>{$("#aRR").disabled=$("#aRRinf").checked});on("#aSave",()=>{const pu=$("#aPick").value.trim();saveConfig({rerolls:$("#aRRinf").checked?-1:Math.max(0,Math.min(9,Math.round(+$("#aRR").value||0))),goldChance:Math.max(0,Math.min(100,+$("#aGold").value||0)),prizes:$("#aPrz").value.slice(0,600),end:$("#aEnd").value||null,pickUrl:/^https:\/\//.test(pu)?pu:null});toast("Сохранено")});
  on("#aJudge",()=>judgeCracker());on("#aGlOk",()=>judgeCracker($("#aGl").value));
  [["#aP","p"],["#aEff","e"],["#aCr","c"],["#aGl","g"]].forEach(([s,k])=>{const el=$(s);if(el){if(ADM[k]&&k!=="p"&&k!=="e")el.value=ADM[k];el.onchange=()=>{ADM[k]=el.value}}});
  on("#aTestOk",async()=>{if(!S.gamesReady)return toast("База игр ещё грузится");const n=Math.max(1,Math.min(30,+$("#aTestN").value||5));const genres=P.TAG_GROUPS[0][1];let made=0;
