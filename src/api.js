@@ -1,0 +1,121 @@
+// Папсназ — API на Cloudflare Pages Functions + D1 (привязка DB)
+const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const COLS = new Set(["players", "cards", "feed", "inbox", "config"]);
+let ready = false;
+
+async function init(db) {
+  if (ready) return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS docs(col TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,ts INTEGER NOT NULL,del INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(col,id))"),
+    db.prepare("CREATE INDEX IF NOT EXISTS docs_ts ON docs(ts)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE COLLATE NOCASE,salt TEXT,hash TEXT,token TEXT,admin INTEGER DEFAULT 0,created INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS locks(k TEXT PRIMARY KEY,holder TEXT,until INTEGER)")
+  ]);
+  ready = true;
+}
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const rand = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+async function sha(s) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
+function merge(a, b) {
+  const r = { ...a };
+  for (const k in b) {
+    const v = b[k];
+    r[k] = v && typeof v === "object" && !Array.isArray(v) && a && a[k] && typeof a[k] === "object" && !Array.isArray(a[k]) ? merge(a[k], v) : v;
+  }
+  return r;
+}
+let last = 0;
+const stamp = () => (last = Math.max(Date.now(), last + 1));
+
+async function auth(db, req) {
+  const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!t) return null;
+  return await db.prepare("SELECT uid,name,admin FROM users WHERE token=?").bind(t).first();
+}
+
+export async function handle(req, env, route) {
+  if (!env.DB) return J({ error: "Нет привязки D1 с именем DB" }, 500);
+  const db = env.DB;
+  await init(db);
+  const m = req.method;
+  try {
+    if (route === "ping") return J({ ok: true });
+
+    if (route === "login" && m === "POST") {
+      const b = await req.json();
+      const name = String(b.name || "").trim().replace(/\s+/g, " ");
+      const pass = String(b.pass || "");
+      if (name.length < 2 || name.length > 24) return J({ error: "Ник от 2 до 24 символов" }, 400);
+      if (pass.length < 4) return J({ error: "Пароль от 4 символов" }, 400);
+      const u = await db.prepare("SELECT * FROM users WHERE name=?").bind(name).first();
+      if (u) {
+        if ((await sha(u.salt + pass)) !== u.hash) return J({ error: "Неверный пароль для этого ника" }, 403);
+        return J({ uid: u.uid, name: u.name, token: u.token, admin: !!u.admin });
+      }
+      const cnt = await db.prepare("SELECT COUNT(*) c FROM users").first();
+      const uid = "u" + rand(8), salt = rand(8), token = rand(24), admin = cnt.c === 0 ? 1 : 0;
+      await db.batch([
+        db.prepare("INSERT INTO users(uid,name,salt,hash,token,admin,created) VALUES(?,?,?,?,?,?,?)").bind(uid, name, salt, await sha(salt + pass), token, admin, Date.now()),
+        db.prepare("INSERT OR REPLACE INTO docs(col,id,data,ts,del) VALUES('users',?,?,?,0)").bind(uid, JSON.stringify({ name }), stamp())
+      ]);
+      return J({ uid, name, token, admin: !!admin });
+    }
+
+    const me = await auth(db, req);
+    if (!me) return J({ error: "Нужно войти" }, 401);
+
+    if (route === "me") return J({ uid: me.uid, name: me.name, admin: !!me.admin });
+
+    if (route === "sync" && m === "GET") {
+      const since = Math.max(0, Number(new URL(req.url).searchParams.get("since")) || 0);
+      const now = Date.now();
+      const r = await db.prepare("SELECT col,id,data,ts,del FROM docs WHERE ts>? ORDER BY ts LIMIT 3000").bind(since).all();
+      return J({ now, docs: r.results });
+    }
+
+    if (route === "write" && m === "POST") {
+      const { ops } = await req.json();
+      if (!Array.isArray(ops) || !ops.length || ops.length > 50) return J({ error: "Плохой запрос" }, 400);
+      const st = [], out = [];
+      for (const o of ops) {
+        if (!COLS.has(o.col) || !/^[\w.:@+~-]{1,120}$/.test(String(o.id))) return J({ error: "Плохой путь" }, 400);
+        if (o.col === "config" && !me.admin) return J({ error: "Настройки меняет только судья" }, 403);
+        const ts = stamp();
+        if (o.op === "set") {
+          const s = JSON.stringify(o.data || {});
+          if (s.length > 200000) return J({ error: "Слишком большой документ" }, 400);
+          st.push(db.prepare("INSERT OR REPLACE INTO docs(col,id,data,ts,del) VALUES(?,?,?,?,0)").bind(o.col, o.id, s, ts));
+        } else if (o.op === "update") {
+          const cur = await db.prepare("SELECT data FROM docs WHERE col=? AND id=? AND del=0").bind(o.col, o.id).first();
+          if (!cur) return J({ error: "Документа нет" }, 404);
+          st.push(db.prepare("UPDATE docs SET data=?,ts=? WHERE col=? AND id=?").bind(JSON.stringify(merge(JSON.parse(cur.data), o.data || {})), ts, o.col, o.id));
+        } else if (o.op === "delete") {
+          st.push(db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col=? AND id=?").bind(ts, o.col, o.id));
+        } else return J({ error: "Плохая операция" }, 400);
+        out.push(ts);
+      }
+      await db.batch(st);
+      return J({ ok: true, ts: out });
+    }
+
+    if (route === "acquire" && m === "POST") {
+      const { col, id, ttl } = await req.json();
+      const now = Date.now(), k = col + "/" + id;
+      const r = await db.prepare("INSERT INTO locks(k,holder,until) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET holder=excluded.holder,until=excluded.until WHERE locks.until<?")
+        .bind(k, me.uid, now + Math.min(60000, Number(ttl) || 5000), now).run();
+      return J({ acquired: r.meta.changes > 0 });
+    }
+
+    if (route === "rename" && m === "POST") {
+      const { name } = await req.json();
+      const n = String(name || "").trim();
+      if (n.length < 2 || n.length > 24) return J({ error: "Ник от 2 до 24 символов" }, 400);
+      try { await db.prepare("UPDATE users SET name=? WHERE uid=?").bind(n, me.uid).run(); } catch (e) { return J({ error: "Ник занят" }, 409); }
+      await db.prepare("INSERT OR REPLACE INTO docs(col,id,data,ts,del) VALUES('users',?,?,?,0)").bind(me.uid, JSON.stringify({ name: n }), stamp()).run();
+      return J({ ok: true });
+    }
+    return J({ error: "Нет такого адреса" }, 404);
+  } catch (e) {
+    return J({ error: String(e && e.message || e) }, 500);
+  }
+}

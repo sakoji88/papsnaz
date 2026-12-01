@@ -1,0 +1,12 @@
+name = "papsnaz"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "papsnaz"
+database_id = "9bdd538d-d51e-49a6-ae52-e9ae8b19c463"
