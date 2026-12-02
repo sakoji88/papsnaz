@@ -427,7 +427,7 @@ async function complete(actual,rating,review){
   p.cr={n:(p.cr.n||0)+ord,g:(p.cr.g||0)+gift,v:(p.cr.v||0)+v};p.turnOrd=ord;
   ann.push("Хлопушки: обычных "+ord+", подарочных "+gift+(v?", чахликова 1":""));
  }
- ["glint","olivie","half","ntax","wind","ice","bill","holiday","hangover","lostgift","holebag","hard","matinee","cheat","corp"].forEach(k=>takeAll(p,k));
+ ["glint","olivie","half","ntax","wind","ice","bill","holiday","hangover","lostgift","holebag","hard"].forEach(k=>takeAll(p,k));clearOn(p);
  p.played=[...(p.played||[]),g.n];p.done=(p.done||0)+1;p.owed=(p.owed||0)+(g.movie?0:1);p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
  showResult(res,ann,g);
@@ -439,7 +439,7 @@ async function dropGame(){
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
  await addFeed({uid:S.me,pts:-loss,kind:"drop",game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,rr:rate,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
- p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
+ clearOn(p);p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
  openDlg(`<h2>Дроп</h2><p>Минус ${mand(loss)} (${Math.round(rate*100)}% от максимума ${mx}).</p><div class="golden"><div class="lab">Наказание</div><div class="task">${esc(pun)}</div></div><div class="acts"><button class="btn" data-close>Принято</button></div>`);
 }
@@ -537,6 +537,9 @@ async function processInbox(){
   else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую игру")}
  }}finally{proc=false}
 }
+/* эффекты «на текущую игру»: после применения висят до конца игры, неприменённые не сгорают */
+const ONGAME=["matinee","cheat","corp"];
+function clearOn(p){p.eff=(p.eff||[]).filter(e=>!(ONGAME.includes(e.k)&&e.on))}
 async function useEffect(id){
  if(!guard())return;let p=clone(me());const x=(p.eff||[]).find(e=>e.id===id);if(!x)return;const e=E[x.k];
  const need={play:"play",card:"card",idle:"idle"}[e.ph];
@@ -544,6 +547,9 @@ async function useEffect(id){
  if(need==="card"&&!(p.phase==="card"))return toast("Можно только когда открытка на руках, до выбора игры");
  if(need==="idle"&&!(p.phase==="idle"&&!blockers(p).length))return toast("Можно вместо новой открытки, когда всё открыто и сыграно");
  if(x.k==="sled"&&p.card&&p.card.golden)return toast("Санки не работают на золотых открытках");
+ if(x.on)return toast("Уже действует до конца текущей игры");
+ if(ONGAME.includes(x.k)){closeDlg();if(has(p,"hangover")&&Math.random()<.5){p.eff.splice(p.eff.indexOf(x),1);await savePlayer(p);addFeed({uid:S.me,msg:"{a} пытается применить «"+e.n+"», но похмелье берёт своё"});return toast("Похмелье! Эффект сгорел впустую")}
+  x.on=1;x.onGame=p.game&&p.game.n||null;await savePlayer(p);addFeed({uid:S.me,msg:"{a} применяет «"+e.n+"» на «"+(p.game&&p.game.n||"текущую игру")+"»"});return toast("Действует до конца текущей игры")}
  p.eff.splice(p.eff.indexOf(x),1);
  if(has(p,"hangover")&&Math.random()<.5){await savePlayer(p);closeDlg();addFeed({uid:S.me,msg:"{a} пытается применить «"+e.n+"», но похмелье берёт своё"});return toast("Похмелье! Эффект сгорел впустую")}
  closeDlg();
@@ -736,7 +742,7 @@ function detail(id){
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
- h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" style="--c:${CATC[E[e.k].c]}" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
+ h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" style="--c:${CATC[E[e.k].c]}" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}${e.on?" · действует":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
  const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
  h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}${f.card&&(f.card.cond||f.card.golden)?cardPeek(f.card,"Открытка"):""}${Array.isArray(f.lines)&&f.lines.length?`<details class="cpeek" data-pk="ln${esc(f.id)}"><summary>Как посчитано</summary><div class="cpeek-b"><table class="tbl">${f.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${l[1]>0?"+":""}${l[1]}</td></tr>`).join("")}<tr><th>Итого</th><td class="n">${f.pts>0?"+":""}${f.pts}</td></tr></table>${(f.notes||[]).length?`<p class="muted">${f.notes.map(esc).join(" · ")}</p>`:""}${f.rc?`<p class="muted">Пересчитано под новую формулу (было ${f.pts0})</p>`:""}</div></details>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
@@ -791,7 +797,7 @@ function searchHTML(q){
 }
 function effPopup(id,who){
  const p=S.players[who];const x=(p.eff||[]).find(e=>e.id===id);if(!x)return;const e=E[x.k];const mine=who===S.me;
- openDlg(`<div class="bigef">${med(x.k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}${x.up?" ★":""}</h2><p>${esc(e.d)}</p>${x.up&&e.up?`<p><b>Усилено:</b> ${esc(e.up)}</p>`:""}${x.data&&x.data.l?`<p><b>${esc(x.data.l)}</b></p>`:""}${x.k==="holiday"&&x.data?`<p><b>Выпало: ${esc(E[x.data.g].n)}${x.data.g==="fever"?" — "+esc(P.CATS[x.data.cat].n):""}</b></p>`:""}${x.from?`<p class="muted">От: ${esc(nm(x.from))}</p>`:""}<p class="lab">${P.T_N[e.t]||""}${e.ph?" · "+P.PH_N[e.ph]:""}</p>${mine&&e.t==="man"?`<button class="btn" id="useE">Использовать</button>`:""}</div>`);
+ openDlg(`<div class="bigef">${med(x.k)}<span class="kind" style="--c:${CATC[e.c]}">${P.CAT_1[e.c]}</span><h2>${esc(e.n)}${x.up?" ★":""}</h2><p>${esc(e.d)}</p>${x.up&&e.up?`<p><b>Усилено:</b> ${esc(e.up)}</p>`:""}${x.data&&x.data.l?`<p><b>${esc(x.data.l)}</b></p>`:""}${x.k==="holiday"&&x.data?`<p><b>Выпало: ${esc(E[x.data.g].n)}${x.data.g==="fever"?" — "+esc(P.CATS[x.data.cat].n):""}</b></p>`:""}${x.from?`<p class="muted">От: ${esc(nm(x.from))}</p>`:""}<p class="lab">${P.T_N[e.t]||""}${e.ph?" · "+P.PH_N[e.ph]:""}</p>${x.on?`<p><b>Применено${x.onGame?" на «"+esc(x.onGame)+"»":""} — действует до конца игры.</b></p>`:mine&&e.t==="man"?`<button class="btn" id="useE">Использовать</button>`:""}</div>`);
  const u=$("#useE");if(u)u.onclick=()=>useEffect(id);
 }
 
