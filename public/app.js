@@ -322,7 +322,7 @@ async function putCard(card){
 }
 async function takeCard(c){
  const ref=S.db.collection("cards").doc(c.id);
- try{const l=await ref.acquire({holder:S.me,ttlMs:5000});if(!l.acquired)return false;const s=await ref.get();if(!s.exists||s.data().status!=="bag")return false;await ref.update({status:"taken",takenBy:S.me,takenAt:now()});return true}catch(e){return false}
+ try{const l=await ref.acquire({holder:S.me,ttlMs:5000});if(!l.acquired)return false;const s=await ref.get();if(!s.exists||s.data().status!==(c.status||"bag"))return false;await ref.update({status:"taken",takenBy:S.me,takenAt:now()});return true}catch(e){return false}
 }
 function blockers(p){const b=[];const c=p.cr||{};if((c.n||0)+(c.g||0)+(c.v||0))b.push("открой все хлопушки");if((p.mini||[]).length)b.push("сыграй мини-игры");if(p.owed>0)b.push("положи открытку в мешок");return b}
 const PITYN=()=>{const v=S.config.pity;return v==null?3:Math.max(0,Math.min(50,+v))};/* 0 = гарантии нет */
@@ -330,6 +330,9 @@ const goldChance=()=>Math.max(0,Math.min(100,S.config.goldChance==null?10:+S.con
 async function draw(){
  if(!guard())return;const p0=me();const bl=blockers(p0);if(bl.length)return toast("Сначала "+bl.join(", "));
  const mix=a=>a.sort(()=>Math.random()-.5);
+ const pers=S.cards.filter(c=>c.status==="personal"&&c.target===S.me).sort((a,b)=>a.ts-b.ts);
+ for(const c of pers){if(await takeCard(c)){const p=clone(me());p.card={id:c.id,author:c.author,golden:false,personal:true,task:c.task||"",cond:null,note:""};p.phase="card";p.turnNeg=[];p.turnOrd=0;p.rerolls=maxRR();take(p,"namecard");
+  await savePlayer(p);addFeed({uid:S.me,b:c.author,msg:"{a} вытягивает ИМЕННУЮ открытку от {b}: «"+(c.task||"")+"»"});return}}
  const normal=mix(S.cards.filter(c=>c.status==="bag"&&c.author!==S.me&&!c.golden));
  const golds=mix(S.cards.filter(c=>c.status==="bag"&&c.golden));
  const ticket=has(p0,"goldticket"),pity=PITYN()>0&&(p0.sinceGold||0)>=PITYN();
@@ -377,16 +380,16 @@ async function doReroll(){/*возвращает {list,pick} или null*/
  const old=p.game.n,pick=rnd(list);
  p.game={...p.game,...gameObj(pick),at:now(),seen:[...(p.game.seen||[]),pick.n]};if(maxRR()>=0&&p.rerolls>0)p.rerolls-=1;
  await savePlayer(p);addFeed({uid:S.me,msg:"{a} перебрасывает «"+old+"» и получает «"+pick.n+"»"});return{list,pick}}
-const isManual=c=>!!(c&&(c.golden||(c.cond&&c.cond.custom)));
+const isManual=c=>!!(c&&(c.golden||c.personal||(c.cond&&c.cond.custom)));
 async function pickGolden(g){/*ручной выбор: золотая или свой жанр*/
  if(!guard())return;const p=clone(me());
- if(p.card&&!p.card.golden)["theme","oldtales","disco","snowball","chest"].forEach(k=>takeAll(p,k));
+ if(p.card&&!p.card.golden&&!p.card.personal)["theme","oldtales","disco","snowball","chest"].forEach(k=>takeAll(p,k));
  p.game={...g,at:now(),garland:p.pendingGarland||0};delete p.pendingGarland;p.phase="play";
- await savePlayer(p);addFeed({uid:S.me,msg:"{a} "+(p.card&&p.card.golden?"выбирает по золотой открытке":"роллит на PickAGame")+" «"+g.n+"»"});
+ await savePlayer(p);addFeed({uid:S.me,msg:"{a} "+(p.card&&p.card.golden?"выбирает по золотой открытке":p.card&&p.card.personal?"выбирает по именной открытке":"роллит на PickAGame")+" «"+g.n+"»"});
 }
-const cardSnap=c=>c?{author:c.author||null,golden:!!c.golden,task:c.task||"",cond:c.cond||null,note:c.note||""}:null;
-function cardPeek(c,label){if(!c)return"";const body=c.golden?`<div class="cond"><span>Задание</span><b>${esc(c.task||"—")}</b></div>`:(c.cond?condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(""):`<p class="muted">Без условий</p>`);
- return `<details class="cpeek" data-pk="${hash((label||"")+JSON.stringify(c))}"><summary>${esc(label||"Открытка")} ${c.golden?"· золотая ":""}от ${esc(nm(c.author))}</summary><div class="cpeek-b">${body}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}</div></details>`}
+const cardSnap=c=>c?{author:c.author||null,golden:!!c.golden,personal:!!c.personal,task:c.task||"",cond:c.cond||null,note:c.note||""}:null;
+function cardPeek(c,label){if(!c)return"";const body=(c.golden||c.personal)?`<div class="cond"><span>Задание</span><b>${esc(c.task||"—")}</b></div>`:(c.cond?condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(""):`<p class="muted">Без условий</p>`);
+ return `<details class="cpeek" data-pk="${hash((label||"")+JSON.stringify(c))}"><summary>${esc(label||"Открытка")} ${c.golden?"· золотая ":c.personal?"· именная ":""}от ${esc(nm(c.author))}</summary><div class="cpeek-b">${body}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}</div></details>`}
 function swapForm(){
  const p=me();if(!p||!p.game)return;const old=p.game;
  openDlg(`<h2>Заменить игру</h2><p class="muted">Сейчас: «${esc(old.n)}». Впиши игру, на которую меняешь, — например, другое издание, ремастер или то, чего нет в базе. Если такая игра есть в базе, часы и год подтянутся сами.</p>
@@ -414,7 +417,7 @@ async function complete(actual,rating,review){
  if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
   if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
  await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",rc:2,rcf:FIX(),game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
- if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
+ if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden&&!p.card.personal){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
  if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
   else{await addFeed({uid:S.me,pts:-duel.amt,b:duel.lead,msg:"{a} проигрывает снежную дуэль {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:duel.amt,b:S.me,msg:"{a} удерживает лидерство в снежной дуэли против {b}"});ann.push("Снежная дуэль проиграна: −"+duel.amt)}}
@@ -513,15 +516,19 @@ async function throwVile(k){
  if(!others.length){toast("Не в кого кидать — гадость сгорела");return}
  const tg=await choose(E[k].n,"В кого кидаем?",others.map(i=>({v:i,html:`<b>${esc(nm(i))}</b> <span class="muted">гадостей за сутки ${vileCount(S.players[i])}/${vileLimit(S.players[i])}</span>`})));
  const target=tg||rnd(others);
- await send({target,from:S.me,kind:"vile",key:k});
+ let task=null;if(k==="namecard"){task=await new Promise(res=>{openDlg(`<h2>Именная открытка для ${esc(nm(target))}</h2><p class="muted">Напиши задание, которое ${esc(nm(target))} должен будет пройти следующей открыткой. Игру под задание он выберет сам. Без жести, которую нельзя выполнить.</p><textarea id="ncT" maxlength="200" placeholder="Пройди самую длинную игру Ubisoft, которую найдёшь"></textarea><div class="acts" style="justify-content:flex-end"><button class="btn" id="ncOk">Отправить</button></div>`);
+   $("#ncOk").onclick=()=>{const v=$("#ncT").value.trim();if(!v)return toast("Впиши задание");closeDlg();res(v)};dlg.addEventListener("close",()=>res($("#ncT")?$("#ncT").value.trim():null),{once:true})});
+  if(!task)task="Пройди игру, которую выберет "+nm(S.me)}
+ await send({target,from:S.me,kind:"vile",key:k,...(task?{task}:{})});
  addFeed({uid:S.me,b:target,msg:"{a} кидает «"+E[k].n+"» в {b}"});
 }
-async function receiveVile(k,from){
+async function receiveVile(k,from,msg){
  let p=clone(me());
  if(vileCount(p)>=vileLimit(p)){addFeed({uid:S.me,b:from,msg:"«"+E[k].n+"» от {b} сгорает: у {a} исчерпан лимит гадостей"});return}
  p.vile=[...(p.vile||[]),now()];
  const h=getE(p,"honey");if(h){if(h.up&&!h.used)h.used=1;else take(p,"honey");await savePlayer(p);addFeed({uid:S.me,b:from,msg:"{a}: чай с мёдом отвёл «"+E[k].n+"» от {b}"});return}
  if(k==="sparkler"){if(has(p,"valenki")){take(p,"valenki")}else{const ps=posE(p);if(ps.length){const x=rnd(ps);p.eff.splice(p.eff.indexOf(x),1)}}}
+ else if(k==="namecard"){await S.db.collection("cards").add({author:from,ts:now(),status:"personal",target:S.me,takenBy:null,golden:false,personal:true,task:(msg&&msg.task)||"Пройди игру на выбор "+nm(from),cond:null,note:""}).catch(err);addE(p,"namecard",{from,data:{l:(msg&&msg.task)||""}})}
  else if(k==="snowball"){const s=rnd([{f:"h",v:[10,60],l:"игры от 10 часов"},{f:"y",v:[0,2005],l:"только игры до 2006 года"}]);addE(p,"snowball",{from,data:s})}
  else addE(p,k,{from});
  await savePlayer(p);toast("В тебя прилетело: "+E[k].n);
@@ -530,7 +537,7 @@ let proc=false;
 async function processInbox(){
  if(proc||!me())return;const mine=S.inbox.filter(m=>m.target===S.me&&!m.done).sort((a,b)=>a.ts-b.ts);if(!mine.length)return;proc=true;
  try{for(const m of mine){await S.db.collection("inbox").doc(m.id).update({done:true}).catch(()=>{});
-  if(m.kind==="vile"&&E[m.key])await receiveVile(m.key,m.from);
+  if(m.kind==="vile"&&E[m.key])await receiveVile(m.key,m.from,m);
   else if(m.kind==="give"&&E[m.key]){const r=await gain(m.key,m.from);toast("Судья выдал эффект «"+E[m.key].n+"»"+(r?": "+r:""))}
   else if(m.kind==="cracker"&&CR[m.key]){const p=clone(me());p.cr={...p.cr,[m.key]:(p.cr[m.key]||0)+1};await savePlayer(p);toast("Судья выдал хлопушку")}
   else if(m.kind==="setgame"&&m.game&&m.game.n){const p=clone(me());const old=p.game;p.game={...m.game,at:now(),garland:old&&old.garland||0,seen:[m.game.n]};p.phase="play";await savePlayer(p);toast("Судья выдал тебе игру «"+m.game.n+"»")}
@@ -546,7 +553,8 @@ async function useEffect(id){
  if(need==="play"&&p.phase!=="play")return toast("Можно только во время игры");
  if(need==="card"&&!(p.phase==="card"))return toast("Можно только когда открытка на руках, до выбора игры");
  if(need==="idle"&&!(p.phase==="idle"&&!blockers(p).length))return toast("Можно вместо новой открытки, когда всё открыто и сыграно");
- if(x.k==="sled"&&p.card&&p.card.golden)return toast("Санки не работают на золотых открытках");
+ if(x.k==="sled"&&p.card&&(p.card.golden||p.card.personal))return toast("Санки не работают на золотых и именных открытках");
+ if(x.k==="letter"&&!(p.phase==="play"&&p.game))return toast("Можно только во время игры");
  if(x.on)return toast("Уже действует до конца текущей игры");
  if(ONGAME.includes(x.k)){closeDlg();if(has(p,"hangover")&&Math.random()<.5){p.eff.splice(p.eff.indexOf(x),1);await savePlayer(p);addFeed({uid:S.me,msg:"{a} пытается применить «"+e.n+"», но похмелье берёт своё"});return toast("Похмелье! Эффект сгорел впустую")}
   x.on=1;x.onGame=p.game&&p.game.n||null;await savePlayer(p);addFeed({uid:S.me,msg:"{a} применяет «"+e.n+"» на «"+(p.game&&p.game.n||"текущую игру")+"»"});return toast("Действует до конца текущей игры")}
@@ -554,6 +562,9 @@ async function useEffect(id){
  if(has(p,"hangover")&&Math.random()<.5){await savePlayer(p);closeDlg();addFeed({uid:S.me,msg:"{a} пытается применить «"+e.n+"», но похмелье берёт своё"});return toast("Похмелье! Эффект сгорел впустую")}
  closeDlg();
  if(x.k==="garland"){p.pendingGarland=x.up?25:15;await savePlayer(p);addFeed({uid:S.me,msg:"{a} включает ёлочную гирлянду"});return}
+ if(x.k==="letter"){const old=p.game;p.played=[...(p.played||[]),old.n];addFeed({uid:S.me,msg:"{a} отправляет письмо Деду Морозу и без последствий снимает «"+old.n+"»"});
+  if(old.rf&&p.card&&!isManual(p.card)){await savePlayer(p);return roll(true)}
+  p.pendingGarland=old.garland||0;p.game=null;p.phase="card";await savePlayer(p);return toast("Игра снята — выбери новую под открытку")}
  if(x.k==="sled"){p.played=[...(p.played||[]),p.game.n];await savePlayer(p);addFeed({uid:S.me,msg:"{a} съезжает на санках с «"+p.game.n+"»"});return roll(true)}
  if(x.k==="ticket"){const wid=uid();await S.db.collection("wheels").doc(wid).set({owner:S.me,status:"collect",ts:now(),result:null});p.phase="wheel";p.wheel=wid;p.card=null;p.game=null;await savePlayer(p);addFeed({uid:S.me,msg:"{a} достаёт Билет на Консткап — предлагайте, что ему посмотреть!"});return}
  await savePlayer(p);addFeed({uid:S.me,msg:"{a} применяет «"+e.n+"»"});toast("Применено: "+e.n);
@@ -725,7 +736,7 @@ function spinWheel(wid){
   addFeed({uid:S.me,b:items[win].uid,msg:"Консткап: колесо выбрало «"+title+"» — предложил {b}"});ok.onclick=closeDlg};
  requestAnimationFrame(tick);
 }
-function statusOf(p){if(p&&p.phase==="wheel")return"крутит Консткап";if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
+function statusOf(p){if(p&&p.phase==="wheel")return"крутит Консткап";if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.personal?"держит именную открытку":p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
 function renderPlayers(){
  const ids=ranked();if(!S.selManual&&S.players[S.me])S.sel=S.me;if(!S.players[S.sel])S.sel=S.players[S.me]?S.me:ids[0]||S.me;
  const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="dia ${p.phase==="play"?"on":""}"></span><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
@@ -764,7 +775,7 @@ function gameBlock(p,mine){
  if(p.phase==="play"&&p.game){const g=p.game;const sc=score(p,g,null,false);
   return `<div class="lab">Игра</div><div class="game"><div class="cover" style="${coverStyle(g.n)}" data-cover="${esc(g.movie?"":g.n)}">${esc(initials(g.n))}</div><div><div class="gt">${esc(g.n)}</div><div class="tags">${g.movie?`<span class="tag">кино</span>`:`<span class="tag">${g.y||"?"}</span><span class="tag">HLTB ${fmtH(g.h)}</span>${g.m?`<span class="tag">MC ${g.m}</span>`:""}${g.dev?`<span class="tag">${esc(g.dev)}</span>`:""}${(g.tags||[]).slice(0,6).map(t=>`<span class="tag">${esc(tagRu(t))}</span>`).join("")}`}</div>${p.card&&p.card.golden?`<p class="muted" style="margin:6px 0 0">Золотая открытка: «${esc(p.card.task)}»</p>`:""}${g.movie?"":`<p style="margin:6px 0 0">${gLinks(g.n)}</p>`}</div><div class="mx"><div class="lab">Максимум</div><div class="v">+${sc.total}</div>${sc.notes.length?`<div class="muted" style="font-size:13px;max-width:180px">${sc.notes.map(esc).join("<br>")}</div>`:""}</div></div>`+(!g.movie&&p.card&&(p.card.cond||p.card.golden)?cardPeek(p.card,"Твоя открытка"):"")}
  if(p.phase==="card"&&p.card){const c=p.card;
-  if(c.golden)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"><div class="lab">Золотая открытка</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
+  if(c.golden||c.personal)return `<div class="lab">Открытка от ${esc(nm(c.author))}</div><div class="golden"${c.personal?' style="border-color:#5fbf3a;background:linear-gradient(180deg,#eaf5dc,#d4e8bf)"':""}><div class="lab">${c.personal?"Именная открытка (гадость)":"Золотая открытка"}</div><div class="task">${esc(c.task)}</div>${mine?`<div class="muted">Выбери игру под задание: найди в базе или впиши свою.</div>`:""}</div>`;
   return `<div class="lab">Открытка от ${esc(nm(c.author))}</div>${condRows(c.cond).map(r=>`<div class="cond"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${fxRows(p).map(r=>`<div class="cond fx"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}${c.note?`<p><q>${esc(c.note)}</q></p>`:""}${p.pendingGarland?`<p><b>Гирлянда +${p.pendingGarland}% на эту игру</b></p>`:""}`}
  if(p.phase==="wheel")return `<div class="lab">Консткап</div><p class="muted">Собираем предложения — панель с колесом выше.</p>`;
  return `<div class="lab">Игра</div><p class="muted">${esc(statusOf(p))}</p>`;
@@ -783,7 +794,7 @@ function actionBlock(p){
  }
  h+=`</div>`;
  if(p.phase==="card"&&p.card&&isManual(p.card)){
-  if(!p.card.golden)h+=`<div class="golden" style="margin-top:12px"><div class="lab">Ролл на PickAGame</div><p style="margin:4px 0">У открытки свой жанр — заролль игру на PickAGame по всем условиям выше${fxRows(p).length?" и с учётом эффектов":""}, потом найди её здесь или впиши руками.</p>${S.config.pickUrl?`<a class="btn gold sm" href="${esc(S.config.pickUrl)}" target="_blank" rel="noopener">Открыть PickAGame</a>`:""}</div>`;
+  if(!p.card.golden&&!p.card.personal)h+=`<div class="golden" style="margin-top:12px"><div class="lab">Ролл на PickAGame</div><p style="margin:4px 0">У открытки свой жанр — заролль игру на PickAGame по всем условиям выше${fxRows(p).length?" и с учётом эффектов":""}, потом найди её здесь или впиши руками.</p>${S.config.pickUrl?`<a class="btn gold sm" href="${esc(S.config.pickUrl)}" target="_blank" rel="noopener">Открыть PickAGame</a>`:""}</div>`;
   h+=`<div style="margin-top:12px"><label class="fld">Поиск игры в базе<input type="text" id="gS" value="${esc(UI.q)}" placeholder="Начни вводить название" autocomplete="off"></label><div class="res" id="gR">${searchHTML(UI.q)}</div>
   <details style="margin-top:10px"${UI.manual?" open":""}><summary class="lab" style="cursor:pointer">Игры нет в базе</summary><div class="grid3" style="margin-top:8px"><label class="fld">Название<input type="text" id="mN" maxlength="80"></label><label class="fld">Время по HLTB${hmHTML("mT")}</label><label class="fld">Год<input type="number" id="mY" min="1975" max="2027"></label></div><div class="acts"><button class="btn sm" id="mOk">Взять эту игру</button></div></details></div>`;
  }

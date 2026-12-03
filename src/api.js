@@ -159,6 +159,7 @@ export async function handle(req, env, route) {
         db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.author')=? AND json_extract(data,'$.status')='bag' AND COALESCE(json_extract(data,'$.golden'),0)=0").bind(ts, uid),
         db.prepare("UPDATE docs SET data=json_set(data,'$.status','bag','$.takenBy',NULL),ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.takenBy')=? AND json_extract(data,'$.status')='taken'").bind(ts, uid),
         db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='inbox' AND del=0 AND json_extract(data,'$.target')=?").bind(ts, uid),
+        db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='cards' AND del=0 AND json_extract(data,'$.status')='personal' AND json_extract(data,'$.target')=?").bind(ts, uid),
         db.prepare("UPDATE docs SET data='{}',del=1,ts=? WHERE col='wheels' AND del=0 AND json_extract(data,'$.owner')=?").bind(ts, uid)
       ];
       if (b.account) {
