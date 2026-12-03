@@ -12,7 +12,7 @@ const TAG_RU = {
  "Scrolling":"Скроллер","Multidirectional":"Мультинаправленный","On-Rails":"Рельсовый","Indie":"Инди","Casual":"Казуалка","Compilation":"Сборник"
 };
 const TAG_GROUPS = [
- ["Жанр",["Action","Adventure","Role-Playing","Shooter","Platform","Puzzle","Horror","Survival Horror","Strategy","Strategy/Tactical","Tactical","Simulation","Racing","Fighting","Roguelike","Point-And-Click","Hidden Object","Hack And Slash","Beat Em Up","Stealth","Survival","Sports","Arcade","Music/Rhythm","Card Game","Tower Defense","City-Building","Management","Shoot 'Em Up","Flight","Board Game","Party"]],
+ ["Жанр",["Action","Adventure","Role-Playing","Shooter","Platform","Puzzle","Horror","Survival Horror","Strategy","Tactical","Simulation","Racing","Fighting","Roguelike","Point-And-Click","Hidden Object","Hack And Slash","Beat Em Up","Stealth","Survival","Sports","Arcade","Music/Rhythm","Card Game","Tower Defense","City-Building","Management","Shoot 'Em Up","Flight","Board Game","Party"]],
  ["Камера",["First-Person","Third-Person","Side","Top-Down","Isometric"]],
  ["Особенности",["Open World","Sandbox","Turn-Based","Real-Time","Scrolling","Indie"]]
 ];
