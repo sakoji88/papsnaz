@@ -243,7 +243,7 @@ function score(p,game,actual,final){
  if(on("glint")){const g=getE(p,"glint");const m=g.up?2.5:2;if(final){const k=rnd(["age","fame"]);prm[k]=Math.round(prm[k]*m);notes.push("Глинтвейн: "+PN[k]+" ×"+m)}else notes.push("Глинтвейн удвоит случайный параметр")}
  if(has(p,"olivie")){if(final){const k=rnd(["age","fame"]);prm[k]=0;notes.push("Переел оливье: "+PN[k]+" не считается")}else notes.push("Оливье обнулит случайный параметр")}
  if(has(p,"half")){prm.age=Math.floor(prm.age/2);prm.fame=Math.floor(prm.fame/2);notes.push("Полбатона: возраст и известность пополам")}
- const fx=fixFor(hl);L.push(["Прохождение",fx],["Время ("+fmtH(T)+")",prm.time],["Возраст ("+(game.y||"?")+", +"+ageK(game.y)+"%)",prm.age],["Известность (+"+fameK(game.f)+"%)",prm.fame]);
+ const fx=fixFor(hl);if(actual!=null&&T<hl)notes.push("Налог за скилл: прошёл за "+fmtH(actual)+" при HLTB "+fmtH(hl)+" — засчитано среднее "+fmtH(T));L.push(["Прохождение",fx],["Время ("+fmtH(T)+(actual!=null&&T<hl?", налог за скилл":"")+")",prm.time],["Возраст ("+(game.y||"?")+", +"+ageK(game.y)+"%)",prm.age],["Известность (+"+fameK(game.f)+"%)",prm.fame]);
  let sum=fx+prm.time+prm.age+prm.fame;
  const tx=takeAllCount(p,"ntax");if(tx){L.push(["Новогодний налог",-6*tx]);sum-=6*tx}
  let pct=0;const PL=[];
