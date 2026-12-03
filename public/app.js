@@ -534,7 +534,7 @@ async function processInbox(){
   else if(m.kind==="give"&&E[m.key]){const r=await gain(m.key,m.from);toast("Судья выдал эффект «"+E[m.key].n+"»"+(r?": "+r:""))}
   else if(m.kind==="cracker"&&CR[m.key]){const p=clone(me());p.cr={...p.cr,[m.key]:(p.cr[m.key]||0)+1};await savePlayer(p);toast("Судья выдал хлопушку")}
   else if(m.kind==="setgame"&&m.game&&m.game.n){const p=clone(me());const old=p.game;p.game={...m.game,at:now(),garland:old&&old.garland||0,seen:[m.game.n]};p.phase="play";await savePlayer(p);toast("Судья выдал тебе игру «"+m.game.n+"»")}
-  else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую игру")}
+  else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую открытку и игру — можешь тянуть новую")}
  }}finally{proc=false}
 }
 /* эффекты «на текущую игру»: после применения висят до конца игры, неприменённые не сгорают */
@@ -878,7 +878,7 @@ function renderAdm(){
  ${S.http?`<div class="acts"><input type="text" id="aNick" maxlength="24" placeholder="Новый ник" style="flex:1"><button class="btn sm gold" id="aNickOk">Сменить ник</button></div>`:""}
  <div class="lab" style="margin-top:10px">Выдать игру</div><div class="acts" style="margin-top:4px"><input type="text" id="agN" maxlength="120" placeholder="Название игры" autocomplete="off" style="flex:1"></div><div id="agHint" class="muted" style="font-size:13px;min-height:1.2em;margin-top:2px"></div>
  <div class="grid3" style="margin-top:4px"><label class="fld">Время по HLTB${hmHTML("agT")}</label><label class="fld">Год<input type="number" id="agY" min="1970" max="2030" placeholder="2015"></label><div style="display:flex;align-items:flex-end"><button class="btn sm gold" id="agOk" style="width:100%">Выдать игру</button></div></div>
- <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button></div>
+ <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button><button class="btn ghost sm" id="aNewCard">Сменить открытку</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
@@ -1002,6 +1002,12 @@ function bindView(){
    const game=found?gameObj(found):{n,h,y,f:100,m:0,tags:[],dev:"",manual:1};if(found&&h>0)game.h=h;
    const pl=S.players[i];if(pl&&pl.game&&pl.phase==="play"){const ok=await choose("Заменить игру?","У "+nm(i)+" сейчас «"+pl.game.n+"». Выдать вместо неё «"+game.n+"»?",[{v:1,html:"<b>Да</b>"},{v:0,html:"Отмена"}]);if(!ok)return}
    send({target:i,from:S.me,kind:"setgame",game});addFeed({uid:i,msg:"Судья выдаёт {a} игру «"+game.n+"»"});N.value="";$("#agHint").textContent="";toast("Отправлено — игра появится, когда "+nm(i)+" зайдёт на сайт")})}}
+ on("#aNewCard",async()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");const pl=S.players[i];const c=pl&&pl.card;
+  if(!c)return toast("У "+nm(i)+" сейчас нет открытки");
+  const v=await choose("Сменить открытку "+nm(i)+"?","Сейчас: "+(c.golden?"золотая — "+c.task:condRows(c.cond||{}).map(r=>r[1]).join(" · "))+(pl.game?". Текущая игра «"+pl.game.n+"» снимется без штрафа":"")+". Потом он тянет новую открытку из мешка.",[{v:1,html:"<b>Вернуть открытку в мешок</b>"},{v:2,html:"<b>Выкинуть открытку</b><br><span class='muted'>удалится насовсем</span>"},{v:0,html:"Отмена"}]);
+  if(!v)return;
+  if(c.id){if(v===1)await S.db.collection("cards").doc(c.id).update({status:"bag",takenBy:null}).catch(err);else await S.db.collection("cards").doc(c.id).delete().catch(err)}
+  send({target:i,from:S.me,kind:"reset"});addFeed({uid:i,msg:"Судья меняет открытку {a}"+(v===1?" (старая вернулась в мешок)":" (старая выкинута)")+" — тянет новую"});toast("Готово — "+nm(i)+" может тянуть новую открытку")});
  on("#aReset",()=>{const i=$("#aP").value;if(!i)return;send({target:i,from:S.me,kind:"reset"});addFeed({uid:i,msg:"Судья снимает текущую игру {a} без штрафа"});toast("Отправлено")});
 }
 document.addEventListener("click",e=>{
