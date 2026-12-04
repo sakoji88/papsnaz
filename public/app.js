@@ -827,7 +827,6 @@ function renderBag(){
   const grp=(lab,key,arr)=>`<div class="lab" style="margin-top:10px">${lab}</div><div class="chips"><button class="chip ${BLD[key]==null?"on":""}" data-k="${key}" data-v="">Любая</button>${arr.map((a,i)=>`<button class="chip ${BLD[key]===i?"on":""}" data-k="${key}" data-v="${i}">${esc(a[0])}</button>`).join("")}</div>`;
   b+=grp("Длительность по HLTB","h",P.HOURS)+grp("Годы выхода","y",P.YEARS);
   {const lo=BLD.mc?BLD.mc[0]:0,hi=BLD.mc?BLD.mc[1]:100;b+=`<div class="lab" style="margin-top:10px">Оценка Metacritic</div><div class="mcr"><div class="mcr-v" id="mcV">${BLD.mc?lo+" – "+hi:"любая"}</div><div class="mcr-s"><div class="mcr-t"></div><div class="mcr-f" id="mcF" style="left:${lo}%;right:${100-hi}%"></div><input type="range" id="mcLo" min="0" max="100" step="1" value="${lo}" aria-label="Оценка от"><input type="range" id="mcHi" min="0" max="100" step="1" value="${hi}" aria-label="Оценка до"></div><div class="mcr-sc"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><p class="muted" style="margin:4px 0 0;font-size:13px">Если ползунок сдвинут, попадут только игры с оценкой критиков на Metacritic (она есть примерно у половины базы, у известных игр почти у всех).</p></div>`}
-  b+=`<div class="lab" style="margin-top:10px">Студия (необязательно)</div><input type="text" id="bDev" list="devs" value="${esc(BLD.dev)}" placeholder="Например, Capcom"><datalist id="devs">${DEVSET.slice(0,4000).map(d=>`<option value="${esc(d)}">`).join("")}</datalist>`;
   b+=`<div class="lab" style="margin-top:10px">Пожелание (необязательно)</div><input type="text" id="bNote" maxlength="80" value="${esc(BLD.note)}" placeholder="С Новым годом, страдай">`;
   const cust=!!BLD.custom.trim();
   const owed=p?Math.max(0,p.owed||0):0;
@@ -956,7 +955,7 @@ function bindView(){
  const gs=$("#gS");if(gs){gs.oninput=()=>{UI.q=gs.value;$("#gR").innerHTML=searchHTML(UI.q)}}
  on("#mOk",()=>{const n=$("#mN").value.trim(),h=hmRead("mT"),y=+$("#mY").value;if(!n||!(h>0)||!(y>1970))return toast("Впиши название, время и год");UI.q="";pickGolden({n,h,y,f:100,tags:[],dev:"",manual:1})});
  // мешок
- const dv=$("#bDev");if(dv){dv.onchange=()=>{BLD.dev=dv.value.trim();schedule()};dv.onblur=()=>{if(BLD.dev!==dv.value.trim()){BLD.dev=dv.value.trim();schedule()}}}
+
  const bc=$("#bCustom");if(bc){bc.oninput=()=>{BLD.custom=bc.value};bc.onblur=()=>schedule()}
  on("#bTagOk",()=>{const v=($("#bTag").value||"").trim().toLowerCase();if(!v)return;const t=TAGS.find(x=>x.toLowerCase()===v||tagRu(x).toLowerCase()===v||(tagRu(x)+" ("+x+")").toLowerCase()===v);if(!t)return toast("Такого тега нет в базе HLTB — выбери из подсказок");if(!BLD.tags.includes(t)&&BLD.tags.length<3)BLD.tags=[...BLD.tags,t];$("#bTag").value="";$("#bTag").blur();schedule()});
  const nt=$("#bNote");if(nt)nt.oninput=()=>BLD.note=nt.value;
@@ -967,7 +966,7 @@ function bindView(){
  const tk=$("#bTask");if(tk)tk.oninput=()=>BLD.task=tk.value;
  on("#bPut",async()=>{const b=$("#bPut");b.disabled=true;let ok;
   if(BLD.mode==="g"){const t=BLD.task.trim();if(t.length<3){b.disabled=false;return toast("Напиши задание")}ok=await putCard({golden:true,task:t.slice(0,200)});if(ok)BLD.task=""}
-  else{if(BLD.dev&&!DEVS.includes(BLD.dev)){b.disabled=false;return toast("Такой студии нет в базе — выбери из подсказок")}ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,mc:BLD.mc,dev:BLD.dev||null,custom:BLD.custom.trim().slice(0,80)||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:"",custom:""})}}
+  else{ok=await putCard({golden:false,cond:{tags:BLD.tags,h:BLD.h,y:BLD.y,mc:BLD.mc,dev:null,custom:BLD.custom.trim().slice(0,80)||null},note:BLD.note.slice(0,80)});if(ok){Object.assign(BLD,{tags:[],h:null,y:null,f:null,dev:"",note:"",custom:""})}}
   schedule()});
  // админ
  on("#aPunOk",()=>{const v=$("#aPun").value.trim();if(!v)return;ADM.pun="";saveConfig({punish:[...(S.config.punish||[]),v.slice(0,160)]})});
