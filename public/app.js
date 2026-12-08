@@ -519,6 +519,12 @@ async function openCracker(t){
 async function throwVile(k){
  const others=Object.keys(S.players).filter(i=>i!==S.me);
  if(!others.length){toast("Не в кого кидать — гадость сгорела");return}
+ const shootable=(p=>effs(p).filter(e=>E[e.k]&&(E[e.k].c==="pos"||E[e.k].c==="neu")));
+ if(k==="mgun"){const ok=others.filter(i=>shootable(S.players[i]).length);if(!ok.length){toast("Ни у кого нет эффектов, которые можно отстрелить — пулемёт сгорел");return}
+  let target=await choose(E[k].n,"В кого стреляем?",ok.map(i=>({v:i,html:`<b>${esc(nm(i))}</b> <span class="muted">эффектов на выбор: ${shootable(S.players[i]).length} · гадостей за сутки ${vileCount(S.players[i])}/${vileLimit(S.players[i])}</span>`})));target=target||rnd(ok);
+  const list=shootable(S.players[target]);let eid=await choose("Что отстреливаем у "+nm(target)+"?","Эффект пропадёт без срабатывания.",list.map(e=>({v:e.id,html:`<b>${esc(E[e.k].n)}</b> <span class="muted">${esc(P.CAT_1[E[e.k].c]||"")}</span>`})));eid=eid||rnd(list).id;
+  const en=(list.find(e=>e.id===eid)||{}).k;
+  await send({target,from:S.me,kind:"vile",key:k,eid});addFeed({uid:S.me,b:target,msg:"{a} стреляет из «Пулемёта констебля» в {b} по «"+(E[en]?E[en].n:"эффекту")+"»"});return}
  const tg=await choose(E[k].n,"В кого кидаем?",others.map(i=>({v:i,html:`<b>${esc(nm(i))}</b> <span class="muted">гадостей за сутки ${vileCount(S.players[i])}/${vileLimit(S.players[i])}</span>`})));
  const target=tg||rnd(others);
  let task=null;if(k==="namecard"){task=await new Promise(res=>{openDlg(`<h2>Именная открытка для ${esc(nm(target))}</h2><p class="muted">Напиши задание, которое ${esc(nm(target))} должен будет пройти следующей открыткой. Игру под задание он выберет сам. Без жести, которую нельзя выполнить.</p><textarea id="ncT" maxlength="200" placeholder="Пройди самую длинную игру Ubisoft, которую найдёшь"></textarea><div class="acts" style="justify-content:flex-end"><button class="btn" id="ncOk">Отправить</button></div>`);
@@ -533,6 +539,7 @@ async function receiveVile(k,from,msg){
  p.vile=[...(p.vile||[]),now()];
  const h=getE(p,"honey");if(h){if(h.up&&!h.used)h.used=1;else take(p,"honey");await savePlayer(p);addFeed({uid:S.me,b:from,msg:"{a}: чай с мёдом отвёл «"+E[k].n+"» от {b}"});return}
  if(k==="sparkler"){if(has(p,"valenki")){take(p,"valenki")}else{const ps=posE(p);if(ps.length){const x=rnd(ps);p.eff.splice(p.eff.indexOf(x),1)}}}
+ else if(k==="mgun"){if(has(p,"valenki")){take(p,"valenki");addFeed({uid:S.me,b:from,msg:"Валенки {a} выдержали очередь из пулемёта {b}"})}else{const ok=(p=>effs(p).filter(e=>E[e.k]&&(E[e.k].c==="pos"||E[e.k].c==="neu")))(p);const x=ok.find(e=>e.id===(msg&&msg.eid))||null;if(x){p.eff=p.eff.filter(e=>e.id!==x.id);toast("Пулемёт констебля отстрелил: "+E[x.k].n)}}}
  else if(k==="namecard"){await S.db.collection("cards").add({author:from,ts:now(),status:"personal",target:S.me,takenBy:null,golden:false,personal:true,task:(msg&&msg.task)||"Пройди игру на выбор "+nm(from),cond:null,note:""}).catch(err);addE(p,"namecard",{from,data:{l:(msg&&msg.task)||""}})}
  else if(k==="snowball"){const s=rnd([{f:"h",v:[10,60],l:"игры от 10 часов"},{f:"y",v:[0,2005],l:"только игры до 2006 года"}]);addE(p,"snowball",{from,data:s})}
  else addE(p,k,{from});
