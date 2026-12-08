@@ -435,16 +435,21 @@ async function complete(actual,rating,review){
  await savePlayer(p);
  showResult(res,ann,g);
 }
+function reviewDlg(id,fresh,gn){const f=S.feed.find(x=>x.id===id);const game=f?f.game:gn||"";const cur=f&&f.review||"";
+ const go=()=>{openDlg(`<h2>Рецензия на «${esc(game)}»</h2><p class="muted">${fresh?"Игра дропнута. Напиши, почему бросил — необязательно.":"Рецензия на дропнутую игру. Лапки это не меняет."}</p><label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="rvT" maxlength="300">${esc(cur)}</textarea></label><div class="acts"><button class="btn" id="rvOk">Сохранить</button><button class="btn ghost sm" data-close>${fresh?"Пропустить":"Отмена"}</button></div>`);
+  $("#rvOk").onclick=async()=>{const t=$("#rvT").value.trim().slice(0,300);closeDlg();await S.db.collection("feed").doc(id).update({review:t}).catch(err);const x=S.feed.find(y=>y.id===id);if(x)x.review=t;toast(t?"Рецензия сохранена":"Рецензия удалена");schedule()}};
+ if(fresh&&dlg.open){dlg.addEventListener("close",go,{once:true})}else go()}
 async function dropGame(){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
  const mx=Math.max(0,maxOf(p,g));let rate=DROP;const pl=getE(p,"plaid"),sl=getE(p,"slide");
  if(pl&&sl){take(p,"plaid");take(p,"slide")}else if(pl){take(p,"plaid");rate=pl.up?0:DROP_PLAID}else if(sl){take(p,"slide");rate=1}
  const loss=Math.round(mx*rate);const pun=(S.config.punish||[]).length?rnd(S.config.punish):"Судья ещё не добавил наказаний — придумает сам";
- await addFeed({uid:S.me,pts:-loss,kind:"drop",rc:2,rcf:FIX(),rcr:DROP,game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,rr:rate,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
+ const dref=await addFeed({uid:S.me,pts:-loss,kind:"drop",rc:2,rcf:FIX(),rcr:DROP,game:g.n,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,maxPts:mx,rr:rate,card:cardSnap(p.card),punish:pun,msg:"{a} дропает «"+g.n+"». Наказание: "+pun});
  ["ntax","half","wind"].forEach(k=>takeAll(p,k));
  clearOn(p);p.played=[...(p.played||[]),g.n];p.drops=(p.drops||0)+1;p.streak=0;p.phase="idle";p.card=null;p.game=null;
  await savePlayer(p);
  openDlg(`<h2>Дроп</h2><p>Минус ${mand(loss)} (${Math.round(rate*100)}% от максимума ${mx}).</p><div class="golden"><div class="lab">Наказание</div><div class="task">${esc(pun)}</div></div><div class="acts"><button class="btn" data-close>Принято</button></div>`);
+ if(dref&&dref.id)reviewDlg(dref.id,true,g.n);
 }
 
 /* ---------- получение эффектов ---------- */
@@ -757,7 +762,7 @@ function detail(id){
  const es=effs(p);
  h+=`<div class="divider"></div><div class="lab">Эффекты [ ${es.length} ]</div>${es.length?`<div class="effs">${es.map(e=>`<button class="ef" style="--c:${CATC[E[e.k].c]}" data-eff="${esc(e.id)}" data-who="${esc(id)}">${med(e.k)}<span>${esc(E[e.k].n)}${e.up?" ★":""}${e.on?" · действует":""}</span></button>`).join("")}</div>`:`<p class="muted">Нет активных эффектов</p>`}`;
  const hist=S.feed.filter(f=>f.uid===id&&(f.kind==="done"||f.kind==="drop"||f.kind==="movie")).slice(0,30);
- h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}${f.card&&(f.card.cond||f.card.golden)?cardPeek(f.card,"Открытка"):""}${Array.isArray(f.lines)&&f.lines.length?`<details class="cpeek" data-pk="ln${esc(f.id)}"><summary>Как посчитано</summary><div class="cpeek-b"><table class="tbl">${f.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${l[1]>0?"+":""}${l[1]}</td></tr>`).join("")}<tr><th>Итого</th><td class="n">${f.pts>0?"+":""}${f.pts}</td></tr></table>${(f.notes||[]).length?`<p class="muted">${f.notes.map(esc).join(" · ")}</p>`:""}${f.rc?`<p class="muted">Пересчитано под новую формулу (было ${f.pts0})</p>`:""}</div></details>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
+ h+=`<div class="divider"></div><div class="lab">История</div>${hist.length?`<div class="hist">${hist.map(f=>`<div class="hi"><div><b>${esc(f.game)}</b> <span class="muted">${f.kind==="drop"?"дроп":f.kind==="movie"?"кино":fmtH(f.hours)+" · "+f.rating+"/10"}</span>${f.review?`<div><q>${esc(f.review)}</q></div>`:""}${f.kind==="drop"&&f.uid===S.me?`<div><button class="btn ghost sm" data-review="${esc(f.id)}" style="margin-top:4px">${f.review?"Изменить рецензию":"Написать рецензию"}</button></div>`:""}${f.punish?`<div class="muted">Наказание: ${esc(f.punish)}</div>`:""}${f.card&&(f.card.cond||f.card.golden)?cardPeek(f.card,"Открытка"):""}${Array.isArray(f.lines)&&f.lines.length?`<details class="cpeek" data-pk="ln${esc(f.id)}"><summary>Как посчитано</summary><div class="cpeek-b"><table class="tbl">${f.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n">${l[1]>0?"+":""}${l[1]}</td></tr>`).join("")}<tr><th>Итого</th><td class="n">${f.pts>0?"+":""}${f.pts}</td></tr></table>${(f.notes||[]).length?`<p class="muted">${f.notes.map(esc).join(" · ")}</p>`:""}${f.rc?`<p class="muted">Пересчитано под новую формулу (было ${f.pts0})</p>`:""}</div></details>`:""}</div><span class="p ${f.pts>=0?"plus":"minus"}">${f.pts>0?"+":""}${f.pts}</span></div>`).join("")}</div>`:`<p class="muted">Пока пусто</p>`}`;
  return h;
 }
 const isVid=s=>/\.(mp4|webm)$/i.test(s||"");
@@ -1037,6 +1042,7 @@ function bindView(){
 document.addEventListener("click",e=>{
  const t=e.target;let b;
  if(b=t.closest("[data-sel]")){S.sel=b.dataset.sel;S.selManual=b.dataset.sel!==S.me;UI.q="";return render()}
+ if(b=t.closest("[data-review]"))return reviewDlg(b.dataset.review,false);
  if(b=t.closest("[data-eff]"))return effPopup(b.dataset.eff,b.dataset.who);
  if(b=t.closest("[data-crack]"))return openCracker(b.dataset.crack);
  if(b=t.closest("[data-mini]"))return playMini(b.dataset.mini);
