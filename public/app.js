@@ -416,7 +416,7 @@ async function complete(actual,rating,review){
  let duel=null;
  if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
   if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
- await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",rc:2,rcf:FIX(),game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,300),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
+ await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",rc:2,rcf:FIX(),game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,3000),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
  if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden&&!p.card.personal){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
  if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
@@ -436,8 +436,8 @@ async function complete(actual,rating,review){
  showResult(res,ann,g);
 }
 function reviewDlg(id,fresh,gn){const f=S.feed.find(x=>x.id===id);const game=f?f.game:gn||"";const cur=f&&f.review||"";
- const go=()=>{openDlg(`<h2>Рецензия на «${esc(game)}»</h2><p class="muted">${fresh?"Игра дропнута. Напиши, почему бросил — необязательно.":"Рецензия на дропнутую игру. Лапки это не меняет."}</p><label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="rvT" maxlength="300">${esc(cur)}</textarea></label><div class="acts"><button class="btn" id="rvOk">Сохранить</button><button class="btn ghost sm" data-close>${fresh?"Пропустить":"Отмена"}</button></div>`);
-  $("#rvOk").onclick=async()=>{const t=$("#rvT").value.trim().slice(0,300);closeDlg();await S.db.collection("feed").doc(id).update({review:t}).catch(err);const x=S.feed.find(y=>y.id===id);if(x)x.review=t;toast(t?"Рецензия сохранена":"Рецензия удалена");schedule()}};
+ const go=()=>{openDlg(`<h2>Рецензия на «${esc(game)}»</h2><p class="muted">${fresh?"Игра дропнута. Напиши, почему бросил — необязательно.":"Рецензия на дропнутую игру. Лапки это не меняет."}</p><label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="rvT" maxlength="3000" rows="5">${esc(cur)}</textarea></label><div class="acts"><button class="btn" id="rvOk">Сохранить</button><button class="btn ghost sm" data-close>${fresh?"Пропустить":"Отмена"}</button></div>`);
+  $("#rvOk").onclick=async()=>{const t=$("#rvT").value.trim().slice(0,3000);closeDlg();await S.db.collection("feed").doc(id).update({review:t}).catch(err);const x=S.feed.find(y=>y.id===id);if(x)x.review=t;toast(t?"Рецензия сохранена":"Рецензия удалена");schedule()}};
  if(fresh&&dlg.open){dlg.addEventListener("close",go,{once:true})}else go()}
 async function dropGame(){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
@@ -705,7 +705,7 @@ function completeForm(){
  if(g.movie){openDlg(`<h2>Посмотрел «${esc(g.n)}»?</h2><p>+20 лапок.</p><div class="acts"><button class="btn" id="mOk">Да</button></div>`);$("#mOk").onclick=()=>{closeDlg();complete(0,0,"")};return}
  openDlg(`<h2>Прошёл «${esc(g.n)}»</h2><p class="muted">Сверь время на <a href="${hltbUrl(g.n)}" target="_blank" rel="noopener">HowLongToBeat</a>. В базе — ${fmtH(g.h)}.</p>
  <div class="grid3"><label class="fld">Сколько наиграл${hmHTML("fA")}</label><label class="fld">Оценка<select id="fR">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option ${n===7?"selected":""}>${n}</option>`).join("")}</select></label><div class="fld">Будет примерно<b id="fPrev" style="font-size:22px;color:var(--lac)">—</b></div></div>
- <label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="fT" maxlength="300"></textarea></label>
+ <label class="fld" style="margin-top:10px">Пара слов об игре<textarea id="fT" maxlength="3000" rows="5"></textarea></label>
  <div class="acts"><button class="btn" id="fOk">Засчитать</button><button class="btn ghost sm" data-close>Отмена</button></div>`);
  const pv=()=>{const a=hmRead("fA");$("#fPrev").textContent=a>0?"+"+score(p,g,a,false).total:"—"};hmOn("fA",pv);
  $("#fOk").onclick=()=>{const a=hmRead("fA");if(!(a>0))return toast("Впиши время");closeDlg();complete(a,+$("#fR").value,$("#fT").value)};
