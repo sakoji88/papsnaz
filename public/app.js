@@ -541,6 +541,7 @@ async function processInbox(){
   else if(m.kind==="give"&&E[m.key]){const r=await gain(m.key,m.from);toast("Судья выдал эффект «"+E[m.key].n+"»"+(r?": "+r:""))}
   else if(m.kind==="cracker"&&CR[m.key]){const p=clone(me());p.cr={...p.cr,[m.key]:(p.cr[m.key]||0)+1};await savePlayer(p);toast("Судья выдал хлопушку")}
   else if(m.kind==="setgame"&&m.game&&m.game.n){const p=clone(me());const old=p.game;p.game={...m.game,at:now(),garland:old&&old.garland||0,seen:[m.game.n]};p.phase="play";await savePlayer(p);toast("Судья выдал тебе игру «"+m.game.n+"»")}
+  else if(m.kind==="takeeff"&&m.id){const p=clone(me());p.eff=(p.eff||[]).filter(e=>e.id!==m.id);await savePlayer(p)}
   else if(m.kind==="setpity"&&typeof m.since==="number"){const p=clone(me());p.sinceGold=m.since;await savePlayer(p)}
   else if(m.kind==="reset"){const p=clone(me());p.phase="idle";p.card=null;p.game=null;await savePlayer(p);toast("Судья снял твою текущую открытку и игру — можешь тянуть новую")}
  }}finally{proc=false}
@@ -891,6 +892,7 @@ function renderAdm(){
  <div class="grid3" style="margin-top:4px"><label class="fld">Время по HLTB${hmHTML("agT")}</label><label class="fld">Год<input type="number" id="agY" min="1970" max="2030" placeholder="2015"></label><div style="display:flex;align-items:flex-end"><button class="btn sm gold" id="agOk" style="width:100%">Выдать игру</button></div></div>
  <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button><button class="btn ghost sm" id="aNewCard">Сменить открытку</button></div><div class="acts" style="align-items:center"><span class="muted" style="font-size:14px">До золотой открытки:</span><input type="number" id="aPityLeft" min="0" max="50" value="${(()=>{const pl=S.players[ADM.p||""];return pl?Math.max(0,PITYN()-(pl.sinceGold||0)):""})()}" style="max-width:90px"><button class="btn ghost sm" id="aPityOk">Поставить</button></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
+ <div class="lab" style="margin-top:10px">Предметы участника</div><div class="hist" id="aEffList"></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
  <div class="acts"><select id="aCr"><option value="n">Обычная хлопушка</option><option value="g">Подарочная</option><option value="v">Чахликова</option></select><button class="btn sm" id="aCrOk">Выдать хлопушку</button></div>
  ${S.http?`<div class="divider"></div><h3>Удалить участника</h3><p class="muted" style="margin:4px 0 8px;font-size:14px">Берётся участник, выбранный выше. Его обычные открытки из мешка удалятся, а чужая открытка, которую он держит, вернётся в мешок. Лента остаётся.</p><div class="acts" style="margin-top:0"><button class="btn ghost sm" id="aKick">Удалить участника</button></div>`:""}
@@ -1016,6 +1018,12 @@ function bindView(){
    const pl=S.players[i];if(pl&&pl.game&&pl.phase==="play"){const ok=await choose("Заменить игру?","У "+nm(i)+" сейчас «"+pl.game.n+"». Выдать вместо неё «"+game.n+"»?",[{v:1,html:"<b>Да</b>"},{v:0,html:"Отмена"}]);if(!ok)return}
    send({target:i,from:S.me,kind:"setgame",game});addFeed({uid:i,msg:"Судья выдаёт {a} игру «"+game.n+"»"});N.value="";$("#agHint").textContent="";toast("Отправлено — игра появится, когда "+nm(i)+" зайдёт на сайт")})}}
  {const sp=$("#aP"),pi=$("#aPityLeft");const upd=()=>{const pl=S.players[sp.value];if(pi&&pl)pi.value=Math.max(0,PITYN()-(pl.sinceGold||0))};if(sp&&pi){sp.addEventListener("change",upd);upd()}}
+ {const sp=$("#aP"),bx=$("#aEffList");const upd=()=>{const pl=S.players[sp.value];if(!bx)return;const l=pl?effs(pl):[];
+  bx.innerHTML=!sp.value?'<p class="muted">Выбери участника</p>':l.length?l.map(e=>`<div class="hi"><div><b>${esc(E[e.k]?E[e.k].n:e.k)}</b>${E[e.k]?' <span class="muted">· '+esc(P.CAT_1[E[e.k].c]||"")+'</span>':""}</div><button class="btn ghost sm" data-takeeff="${esc(e.id||"")}" data-tk="${esc(e.k)}">Забрать</button></div>`).join(""):'<p class="muted">Предметов нет</p>';
+  bx.querySelectorAll("[data-takeeff]").forEach(b=>b.onclick=async()=>{const i=sp.value,n=E[b.dataset.tk]?E[b.dataset.tk].n:b.dataset.tk;if(!b.dataset.takeeff)return toast("У предмета нет id");
+   const ok=await choose("Забрать «"+n+"» у "+nm(i)+"?","Предмет пропадёт без срабатывания.",[{v:1,html:"<b>Забрать</b>"},{v:0,html:"Отмена"}]);if(!ok)return;
+   send({target:i,from:S.me,kind:"takeeff",id:b.dataset.takeeff});addFeed({uid:i,msg:"Судья забирает у {a} «"+n+"»"});b.closest(".hi").remove();toast("Заберётся, когда "+nm(i)+" будет на сайте")})};
+  if(sp&&bx){sp.addEventListener("change",upd);upd()}}
  on("#aPityOk",()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");if(!PITYN())return toast("Гарантия золотой выключена в настройках");const left=Math.max(0,Math.min(50,Math.round(+$("#aPityLeft").value||0)));
   send({target:i,from:S.me,kind:"setpity",since:PITYN()-left});toast(left?nm(i)+": до золотой "+left:nm(i)+": следующая открытка золотая")});
  on("#aNewCard",async()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");const pl=S.players[i];const c=pl&&pl.card;
