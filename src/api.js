@@ -116,21 +116,31 @@ export async function handle(req, env, route) {
       if (!k) return J({});
       const c = await db.prepare("SELECT data,ts FROM covers WHERE k=?").bind(k).first();
       /* кэш: найденные — навсегда; «в Steam нет» — сутки; сбои Steam не кэшируем вовсе */
-      if (c) { const d = JSON.parse(c.data); if (d.appid || (d.miss && Date.now() - c.ts < 864e5)) return J(d.appid ? d : {}); }
-      let out = {};
+      if (c && !new URL(req.url).searchParams.get("debug")) { const d = JSON.parse(c.data); if (d.appid || (d.miss && Date.now() - c.ts < 864e5)) return J(d.appid ? d : {}); }
+      let out = {}; const dbg = [];
+      const UA = { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "accept": "application/json,text/plain,*/*", "accept-language": "en-US,en;q=0.9" };
+      const pick = (items, nf) => items.find(i => normName(nf(i)) === k) || items.find(i => { const n = normName(nf(i)); return n.startsWith(k) || k.startsWith(n); }) || items[0];
+      let id = 0, sname = "", tiny = "", answered = false;
+      /* 1) поиск магазина Steam */
       try {
-        const r = await fetch("https://store.steampowered.com/api/storesearch/?term=" + encodeURIComponent(name) + "&l=english&cc=US", { headers: { "user-agent": "Mozilla/5.0 papsnaz", "accept": "application/json" } });
-        if (!r.ok) throw new Error("steam " + r.status);
-        const j = await r.json();
-        const items = (j && j.items) || [];
-        const best = items.find(i => normName(i.name) === k) || items.find(i => normName(i.name).startsWith(k) || k.startsWith(normName(i.name))) || items[0];
-        if (best) {
-          const base = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/" + best.id + "/";
-          const old = "https://cdn.cloudflare.steamstatic.com/steam/apps/" + best.id + "/";
-          out = { appid: best.id, steam: best.name, urls: [base + "library_600x900.jpg", old + "library_600x900.jpg", base + "header.jpg", old + "header.jpg", best.tiny_image].filter(Boolean) };
-        }
-        await db.prepare("INSERT OR REPLACE INTO covers(k,data,ts) VALUES(?,?,?)").bind(k, JSON.stringify(out.appid ? out : { miss: 1 }), Date.now()).run();
-      } catch (e) { out = {}; }
+        const r = await fetch("https://store.steampowered.com/api/storesearch/?term=" + encodeURIComponent(name) + "&l=english&cc=US", { headers: UA });
+        dbg.push("store " + r.status);
+        if (r.ok) { const j = await r.json(); answered = true; const it = (j && j.items) || []; dbg.push("items " + it.length); const b = it.length && pick(it, i => i.name); if (b) { id = b.id; sname = b.name; tiny = b.tiny_image || ""; } }
+      } catch (e) { dbg.push("store err " + e.message); }
+      /* 2) запасной поиск через Steam Community */
+      if (!id) try {
+        const r = await fetch("https://steamcommunity.com/actions/SearchApps/" + encodeURIComponent(name), { headers: UA });
+        dbg.push("community " + r.status);
+        if (r.ok) { const it = await r.json(); answered = true; dbg.push("apps " + (it || []).length); const b = Array.isArray(it) && it.length && pick(it, i => i.name); if (b) { id = +b.appid; sname = b.name; } }
+      } catch (e) { dbg.push("community err " + e.message); }
+      if (id) {
+        const base = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/" + id + "/";
+        const old = "https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/";
+        const ak = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/" + id + "/";
+        out = { appid: id, steam: sname, urls: [base + "library_600x900.jpg", old + "library_600x900.jpg", ak + "library_600x900.jpg", base + "header.jpg", old + "header.jpg", ak + "header.jpg", tiny].filter(Boolean) };
+      }
+      if (out.appid || answered) await db.prepare("INSERT OR REPLACE INTO covers(k,data,ts) VALUES(?,?,?)").bind(k, JSON.stringify(out.appid ? out : { miss: 1 }), Date.now()).run();
+      if (new URL(req.url).searchParams.get("debug")) out = { ...out, debug: dbg };
       return J(out);
     }
 
