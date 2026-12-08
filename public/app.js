@@ -923,8 +923,8 @@ function paintCover(el,c){const sn=el.dataset.cover;if(c&&c.appid&&sn)document.q
 function loadCovers(){
  if(!S.http)return;
  document.querySelectorAll("[data-cover]").forEach(el=>{const n=el.dataset.cover;if(!n)return;
-  if(COV[n]&&COV[n].then)return COV[n].then(c=>paintCover(el,c));if(COV[n])return paintCover(el,COV[n]);
-  COV[n]=api("GET","cover?name="+encodeURIComponent(n)).then(c=>{COV[n]=c;document.querySelectorAll("[data-cover]").forEach(e=>{if(e.dataset.cover===n)paintCover(e,c)});return c}).catch(()=>{COV[n]={};return {}})});
+  if(COV[n]&&COV[n].then)return COV[n].then(c=>paintCover(el,c));if(COV[n]&&(COV[n].appid||now()-(COV[n].t||0)<9e4))return paintCover(el,COV[n]);
+  COV[n]=api("GET","cover?name="+encodeURIComponent(n)).then(c=>{COV[n]=c&&c.appid?c:{...(c||{}),t:now()};document.querySelectorAll("[data-cover]").forEach(e=>{if(e.dataset.cover===n)paintCover(e,c)});return c}).catch(()=>{COV[n]={t:now()};return {}})});
 }
 /* ---------- маршруты и события ---------- */
 const VIEWS=["uchastniki","meshok","pravila","effekty","lenta","masterskaya"];

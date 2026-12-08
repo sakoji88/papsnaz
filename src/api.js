@@ -115,10 +115,12 @@ export async function handle(req, env, route) {
       const k = normName(name);
       if (!k) return J({});
       const c = await db.prepare("SELECT data,ts FROM covers WHERE k=?").bind(k).first();
-      if (c && (JSON.parse(c.data).appid || Date.now() - c.ts < 7 * 864e5)) return J(JSON.parse(c.data));
+      /* кэш: найденные — навсегда; «в Steam нет» — сутки; сбои Steam не кэшируем вовсе */
+      if (c) { const d = JSON.parse(c.data); if (d.appid || (d.miss && Date.now() - c.ts < 864e5)) return J(d.appid ? d : {}); }
       let out = {};
       try {
-        const r = await fetch("https://store.steampowered.com/api/storesearch/?term=" + encodeURIComponent(name) + "&l=english&cc=US", { headers: { "user-agent": "Mozilla/5.0 papsnaz" } });
+        const r = await fetch("https://store.steampowered.com/api/storesearch/?term=" + encodeURIComponent(name) + "&l=english&cc=US", { headers: { "user-agent": "Mozilla/5.0 papsnaz", "accept": "application/json" } });
+        if (!r.ok) throw new Error("steam " + r.status);
         const j = await r.json();
         const items = (j && j.items) || [];
         const best = items.find(i => normName(i.name) === k) || items.find(i => normName(i.name).startsWith(k) || k.startsWith(normName(i.name))) || items[0];
@@ -127,8 +129,8 @@ export async function handle(req, env, route) {
           const old = "https://cdn.cloudflare.steamstatic.com/steam/apps/" + best.id + "/";
           out = { appid: best.id, steam: best.name, urls: [base + "library_600x900.jpg", old + "library_600x900.jpg", base + "header.jpg", old + "header.jpg", best.tiny_image].filter(Boolean) };
         }
+        await db.prepare("INSERT OR REPLACE INTO covers(k,data,ts) VALUES(?,?,?)").bind(k, JSON.stringify(out.appid ? out : { miss: 1 }), Date.now()).run();
       } catch (e) { out = {}; }
-      await db.prepare("INSERT OR REPLACE INTO covers(k,data,ts) VALUES(?,?,?)").bind(k, JSON.stringify(out), Date.now()).run();
       return J(out);
     }
 
