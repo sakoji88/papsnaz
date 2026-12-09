@@ -420,15 +420,9 @@ async function complete(actual,rating,review){
  if(!guard())return;let p=clone(me());const g=p.game;if(!g)return;
  const res=score(p,g,actual,true);
  const ann=[];
- // снежная дуэль
- let duel=null;
- if(!g.movie){const prev=S.feed.filter(f=>f.kind==="done"&&f.uid!==S.me&&norm(f.game)===norm(g.n)&&typeof f.hours==="number").sort((a,b)=>a.hours-b.hours)[0];
-  if(prev){const amt=Math.max(1,Math.min(15,Math.round(res.total*.3)));duel={lead:prev.uid,amt,win:actual<prev.hours}}}
  await addFeed({uid:S.me,pts:res.total,kind:g.movie?"movie":"done",rc:2,rcf:FIX(),game:g.n,card:g.movie?null:cardSnap(p.card),hours:actual,hltb:g.h||null,year:g.y||null,fame:g.f==null?null:g.f,lines:res.lines,notes:res.notes,rating,review:String(review||"").slice(0,3000),msg:g.movie?"{a} смотрит «"+g.n+"»":"{a} проходит «"+g.n+"» за "+fmtH(actual)+", оценка "+rating+"/10"});
  if(p.card&&p.card.author&&p.card.author!==S.me&&!g.movie&&!p.card.golden&&!p.card.personal){const ar=authorReward(rating);if(ar)await addFeed({uid:p.card.author,pts:ar,b:S.me,msg:"{a} получает лапки как автор открытки: {b} оценил игру на "+rating+"/10"})}
  for(const t of effs(p).filter(e=>e.k==="ntax"&&e.from))await addFeed({uid:t.from,pts:3,b:S.me,msg:"{a} собирает новогодний налог с {b}"});
- if(duel){if(duel.win){await addFeed({uid:S.me,pts:duel.amt,b:duel.lead,msg:"{a} выигрывает снежную дуэль у {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:-duel.amt,b:S.me,msg:"{a} проигрывает снежную дуэль {b}"});ann.push("Снежная дуэль выиграна: +"+duel.amt)}
-  else{await addFeed({uid:S.me,pts:-duel.amt,b:duel.lead,msg:"{a} проигрывает снежную дуэль {b} по «"+g.n+"»"});await addFeed({uid:duel.lead,pts:duel.amt,b:S.me,msg:"{a} удерживает лидерство в снежной дуэли против {b}"});ann.push("Снежная дуэль проиграна: −"+duel.amt)}}
  // хлопушки
  if(!g.movie){
   const hh=Math.min(actual,g.h);const ord=1+Math.min(3,Math.floor(g.h/10));
@@ -942,7 +936,6 @@ async function judgeCracker(eff){
  if(k==="elfgift"||k==="elftrick"){const t=await choose(e.n,e.d,ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!t)return;await send({target:t,from:S.me,kind:"give",key:k});addFeed({uid:t,msg:"Судья: «"+e.n+"» для {a}"});return}
  if(k==="grinchrun"){const t=rnd(ids);const v=rnd(VILE);await send({target:t,from:S.me,kind:"vile",key:v});addFeed({uid:t,msg:"Чахлик сбежал от судьи и кинул «"+E[v].n+"» в {a}"});return toast("Чахлик прилетел в "+nm(t))}
  if(k==="voice"){const t=rnd(ids);const r=await choose(e.n,nm(t)+" должен спеть новогоднюю песню",[{v:5,html:"<b>Спел</b> — +5"},{v:-5,html:"<b>Отказался</b> — −5"}]);if(r==null)return;addFeed({uid:t,pts:r,msg:"Лучший голос папсназа: {a} "+(r>0?"поёт":"отказывается петь")});return}
- if(k==="duel"){const a=await choose(e.n,"Кто победил в дуэли?",ids.map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!a)return;const b=await choose(e.n,"Кто проиграл?",ids.filter(i=>i!==a).map(i=>({v:i,html:"<b>"+esc(nm(i))+"</b>"})));if(!b)return;addFeed({uid:a,pts:5,b,msg:"{a} побеждает {b} в снежной дуэли"});addFeed({uid:b,pts:-2,b:a,msg:"{a} проигрывает снежную дуэль {b}"});return}
 }
 
 function fitNames(){document.querySelectorAll(".pname").forEach(el=>{let s=46;el.style.fontSize=s+"px";while(s>14&&el.scrollWidth>el.clientWidth+1){s-=1;el.style.fontSize=s+"px"}})}
