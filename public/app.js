@@ -209,7 +209,8 @@ function cfgPlain(){const c={...S.config};delete c.id;return c}
 const me=()=>S.players[S.me];
 const nm=id=>S.names[id]||(id==="elf-tester"?"Эльф-тестер":id===S.me?"Ты":"Боец");
 const pts=id=>S.feed.reduce((s,f)=>s+(f.uid===id&&typeof f.pts==="number"?f.pts:0),0);
-const ranked=()=>Object.keys(S.players).sort((a,b)=>pts(b)-pts(a));
+const LIQ=()=>(S.config&&S.config.liq)||{};const isLiq=i=>Object.prototype.hasOwnProperty.call(LIQ(),i);
+const ranked=()=>Object.keys(S.players).sort((a,b)=>(isLiq(a)-isLiq(b))||pts(b)-pts(a));
 const ended=()=>S.config.end&&now()>new Date(S.config.end+"T23:59:59").getTime();
 function alive(e){const d=E[e.k];return !(d&&d.hours&&e.ts+d.hours*36e5<now())}
 const effs=p=>(p.eff||[]).filter(alive);
@@ -310,7 +311,7 @@ function match(g,F){
 const countFor=cond=>{if(!S.gamesReady)return 0;const F=buildFilter(cond);let n=0;for(const g of G)if(match(g,F))n++;return n};
 
 /* ---------- действия ---------- */
-function guard(){if(ended()){toast("Ивент завершён");return false}if(!S.canWrite){toast("Нужна роль «Редактор»");return false}return true}
+function guard(){if(ended()){toast("Ивент завершён");return false}if(S.me&&isLiq(S.me)){toast("Ты ликвидирован"+(LIQ()[S.me]?": "+LIQ()[S.me]:""));return false}if(!S.canWrite){toast("Нужна роль «Редактор»");return false}return true}
 async function join(){if(!guard())return;await savePlayer(newPlayer());addFeed({uid:S.me,msg:"{a} вступает в папсназ"})}
 async function putCard(card){
  if(!guard())return false;
@@ -766,7 +767,7 @@ function spinWheel(wid){
 function statusOf(p){if(p&&p.phase==="wheel")return"крутит Консткап";if(!p)return"";if(p.phase==="play"&&p.game)return p.game.n;if(p.phase==="card")return p.card&&p.card.personal?"держит именную открытку":p.card&&p.card.golden?"держит золотую открытку":"держит открытку";const b=blockers(p);if(b.length)return b[0];return"тянет открытку"}
 function renderPlayers(){
  const ids=ranked();if(!S.selManual&&S.players[S.me])S.sel=S.me;if(!S.players[S.sel])S.sel=S.players[S.me]?S.me:ids[0]||S.me;
- const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""}" data-sel="${esc(i)}"><span class="dia ${p.phase==="play"?"on":""}"></span><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
+ const list=ids.length?ids.map((i,n)=>{const p=S.players[i];const v=pts(i);return `<button class="row ${i===S.sel?"on":""} ${isLiq(i)?"liq":""}" data-sel="${esc(i)}"><span class="dia ${p.phase==="play"?"on":""}"></span><span class="rk">${n+1}</span><span class="who">${ava(i,"sm")}<span><div class="nm">${esc(nm(i))}</div><div class="gm">${isLiq(i)?"ликвидирован":esc(statusOf(p))}</div></span></span><span class="sc ${v<0?"neg":""}">${v}</span></button>`}).join(""):`<div class="empty">Пока никто не вступил</div>`;
  const join=!me()?`<div class="acts"><button class="btn" id="join"${S.canWrite&&!ended()?"":" disabled"}>Вступить в папсназ</button></div>`:"";
  const wp=wheelPanel();
  return `${wp?`<div class="parch" style="margin-bottom:14px">${wp}</div>`:""}<div class="cols"><div class="parch"><div class="lab" style="margin:2px 6px 8px">Таблица · ${ids.length}</div><div class="list">${list}</div>${join}</div><div class="parch pdet">${detail(S.sel)}</div></div>`;
@@ -776,7 +777,7 @@ function detail(id){
  if(!p)return `<h2>Вступай в папсназ</h2><p class="prose">Положи две открытки в мешок, тяни открытки друзей, проходи игры, открывай хлопушки и копи лапки. Правила — на вкладке «Правила».</p>`;
  const mine=id===S.me;const c=p.cr||{};const v=pts(id);
  const rank=ranked().indexOf(id)+1;
- let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2><div class="score"><img class="paw" src="img/paw.webp" alt=""><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
+ let h=`<div class="hero"><div class="stage">${ava(id,"lg")}</div><div class="hinfo"><div class="lab">Место ${rank} из ${Object.keys(S.players).length}</div><h2 class="pname">${esc(nm(id))}</h2>${isLiq(id)?`<div class="liqban"><b>Ликвидирован</b>${LIQ()[id]?`<span>${esc(LIQ()[id])}</span>`:""}</div>`:""}<div class="score"><img class="paw" src="img/paw.webp" alt=""><span class="v">${v}</span> ${esc(plural(v,"куриная лапка","куриные лапки","куриных лапок"))}</div><div class="stats"><span><b>${p.done||0}</b>пройдено</span><span><b>${p.drops||0}</b>дропов</span><span><b>${p.streak||0}</b>серия</span><span><b>${vileCount(p)}/${vileLimit(p)}</b>гадости</span></div><div class="ctr">${["n","g","v"].map(t=>`<span title="${CR[t].n}">${crIcon(t)}×${c[t]||0}</span>`).join("")}</div></div></div><div class="divider"></div>`;
  h+=gameBlock(p,mine);
  if(mine)h+=actionBlock(p);
  const es=effs(p);
@@ -915,7 +916,7 @@ function renderAdm(){
  ${S.http?`<div class="acts"><input type="text" id="aNick" maxlength="24" placeholder="Новый ник" style="flex:1"><button class="btn sm gold" id="aNickOk">Сменить ник</button></div>`:""}
  <div class="lab" style="margin-top:10px">Выдать игру</div><div class="acts" style="margin-top:4px"><input type="text" id="agN" maxlength="120" placeholder="Название игры" autocomplete="off" style="flex:1"></div><div id="agHint" class="muted" style="font-size:13px;min-height:1.2em;margin-top:2px"></div>
  <div class="grid3" style="margin-top:4px"><label class="fld">Время по HLTB${hmHTML("agT")}</label><label class="fld">Год<input type="number" id="agY" min="1970" max="2030" placeholder="2015"></label><div style="display:flex;align-items:flex-end"><button class="btn sm gold" id="agOk" style="width:100%">Выдать игру</button></div></div>
- <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button><button class="btn ghost sm" id="aNewCard">Сменить открытку</button></div><div class="acts" style="align-items:center"><span class="muted" style="font-size:14px">До золотой открытки:</span><input type="number" id="aPityLeft" min="0" max="50" value="${(()=>{const pl=S.players[ADM.p||""];return pl?Math.max(0,PITYN()-(pl.sinceGold||0)):""})()}" style="max-width:90px"><button class="btn ghost sm" id="aPityOk">Поставить</button></div>
+ <div class="acts"><button class="btn sm" id="aGive">Начислить</button><button class="btn ghost sm" id="aReset">Снять текущую игру</button><button class="btn ghost sm" id="aNewCard">Сменить открытку</button></div><div class="acts" style="align-items:center"><span class="muted" style="font-size:14px">До золотой открытки:</span><input type="number" id="aPityLeft" min="0" max="50" value="${(()=>{const pl=S.players[ADM.p||""];return pl?Math.max(0,PITYN()-(pl.sinceGold||0)):""})()}" style="max-width:90px"><button class="btn ghost sm" id="aPityOk">Поставить</button></div><div class="row2" id="aLiqBox" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"></div>
  <div class="acts"><select id="aEff">${Object.keys(E).filter(k=>["pos","neu","neg","vile","judge"].includes(E[k].c)&&E[k].t).map(k=>`<option value="${k}"${ADM.e===k?" selected":""}>${esc(P.CAT_1[E[k].c])}: ${esc(E[k].n)}</option>`).join("")}</select><button class="btn sm" id="aEffOk">Выдать эффект</button></div>
  <div class="lab" style="margin-top:10px">Предметы участника</div><div class="hist" id="aEffList"></div>
  <div class="acts"><label class="btn sm gold" style="cursor:pointer">Загрузить спрайт<input type="file" id="avIn" accept="image/png,image/webp,image/jpeg,image/gif" hidden></label><button class="btn ghost sm" id="avDel">Убрать спрайт</button></div>${GAL.length?`<div class="acts"><select id="avG">${GAL.map(g=>`<option value="${esc(g.f)}">${esc(g.n||g.f)}</option>`).join("")}</select><button class="btn sm" id="avGOk">Поставить из готовых</button></div>`:""}
@@ -1047,6 +1048,12 @@ function bindView(){
   bx.querySelectorAll("[data-takeeff]").forEach(b=>b.onclick=async()=>{const i=sp.value,n=E[b.dataset.tk]?E[b.dataset.tk].n:b.dataset.tk;if(!b.dataset.takeeff)return toast("У предмета нет id");
    const ok=await choose("Забрать «"+n+"» у "+nm(i)+"?","Предмет пропадёт без срабатывания.",[{v:1,html:"<b>Забрать</b>"},{v:0,html:"Отмена"}]);if(!ok)return;
    send({target:i,from:S.me,kind:"takeeff",id:b.dataset.takeeff});addFeed({uid:i,msg:"Судья забирает у {a} «"+n+"»"});b.closest(".hi").remove();toast("Заберётся, когда "+nm(i)+" будет на сайте")})};
+  if(sp&&bx){sp.addEventListener("change",upd);upd()}}
+ {const sp=$("#aP"),bx=$("#aLiqBox");const upd=()=>{if(!bx)return;const i=sp.value;if(!i){bx.innerHTML="";return}
+  bx.innerHTML=isLiq(i)?`<span class="muted">Ликвидирован${LIQ()[i]?": "+esc(LIQ()[i]):""}</span><button class="btn ghost sm" id="aUnliq">Восстановить</button>`:`<input id="aLiqR" placeholder="Причина ликвидации" maxlength="200" style="flex:1;min-width:180px"><button class="btn ghost sm" id="aLiq">Ликвидировать</button>`;
+  const b1=$("#aLiq");if(b1)b1.onclick=async()=>{const r=$("#aLiqR").value.trim();if(!r)return toast("Впиши причину");const ok=await choose("Ликвидировать "+nm(i)+"?","Опустится в самый низ таблицы, лапки сохранятся, действовать больше не сможет.",[{v:1,html:"<b>Ликвидировать</b>"},{v:0,html:"Отмена"}]);if(!ok)return;
+   await saveConfig({liq:{...LIQ(),[i]:r}});addFeed({uid:i,msg:"Судья ликвидирует {a}: "+r});toast("Ликвидирован");schedule()};
+  const b2=$("#aUnliq");if(b2)b2.onclick=async()=>{const l={...LIQ()};delete l[i];await saveConfig({liq:l});addFeed({uid:i,msg:"Судья восстанавливает {a} в папсназе"});toast("Восстановлен");schedule()}};
   if(sp&&bx){sp.addEventListener("change",upd);upd()}}
  on("#aPityOk",()=>{const i=$("#aP").value;if(!i)return toast("Выбери участника");if(!PITYN())return toast("Гарантия золотой выключена в настройках");const left=Math.max(0,Math.min(50,Math.round(+$("#aPityLeft").value||0)));
   send({target:i,from:S.me,kind:"setpity",since:PITYN()-left});toast(left?nm(i)+": до золотой "+left:nm(i)+": следующая открытка золотая")});
